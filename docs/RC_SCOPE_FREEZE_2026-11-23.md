@@ -1,6 +1,6 @@
 # RC scope freeze and reuse decisions
 
-**Status:** Proposed — needs maintainer confirmation · **Baseline:** main `28b0d53fafe1564abb7e5ec39085e588fd76863b` · **Date:** 2026-11-23
+**Status:** Scope proposed; D1–D3 decided 2026-11-23 · **Baseline:** main `28b0d53fafe1564abb7e5ec39085e588fd76863b` · **Date:** 2026-11-23
 **Builds on:** [RC_SCOPE_AND_ROADMAP_2026.md](RC_SCOPE_AND_ROADMAP_2026.md), [RC_DECISION_DRAFTS.md](RC_DECISION_DRAFTS.md) · Refs #28 #29 #30 #32 #33 #34
 
 Issue #20 (v0.4 programme) is closed and its gates G0–G4 were verified with Node-based tests. This document records what is still missing for an **experimental release candidate** and freezes what the RC contains. It does not pass any gate.
@@ -14,7 +14,7 @@ Issue #20 (v0.4 programme) is closed and its gates G0–G4 were verified with No
 | CI on HEAD | Pass (4 checks) | GitHub check runs on `28b0d53` |
 | Version labels | **Inconsistent** | manifest/package/archive = 0.3.0; merged content includes v0.5/v0.6 features (#26, #27); #20 cites outdated revision `…ae04293aee26` |
 | Real-browser behaviour | **Not evidenced** | No browser harness; all tests run in Node |
-| Permission/CSP claims | **Not evidenced** | #29 mentions an uncommitted, browser-unverified CSP change |
+| Permission/CSP claims | **Defect** | `connect-src 'none'` is claimed in 9 places since `d33cbd2` but `manifest.json` has no CSP in any revision; no network calls exist in shipped JS. The local CSP change from #29 was not found. See [#29 finding](https://github.com/Late-bloomer420/miTch-Transparency-Layer/issues/29#issuecomment-7097655468). |
 | Accessibility/user comprehension | **Not evidenced** | No keyboard, screen-reader or participant records |
 | Domain boundaries | **Known defect** | See §4.2: current suffix subset merges distinct tenants |
 
@@ -77,8 +77,27 @@ Criteria: maintenance, licence compatibility with Apache-2.0, privacy (no networ
 - Learn from: (a) yellowlist idea — distinguishing "functionally needed third party" from "tracking-capable"; (b) EFF's published attacks on locally learned heuristics, which apply to our opt-in local timeline and should enter the #29 threat review; (c) its permission explanation in store listings.
 - Optional: use an installed Privacy Badger as a behavioural comparison in a manual session, recorded as observation, not as ground truth.
 
-## 5. Open decisions for the maintainer
+### 4.5 Third-party privacy test pages — **build own synthetic pages**
 
-- **D1 — Version (#32):** Proposal: `version: 0.6.0` with `version_name: 0.6.0-rc.1` in the manifest (Chrome's `version` field accepts only dot-separated integers; `version_name` is the display label). Alternative: keep 0.3.x and treat the build as unlabelled local experiment.
-- **D2 — Participant test (#30):** Recruiting three people by 2026-12-16 is the largest schedule risk. Option A: keep as hard blocker (as written in #30). Option B: RC requires keyboard/screen-reader evidence; participant study becomes a documented limitation and a gate for the next release. B changes #30 and must be stated openly in release notes.
-- **D3 — Uncommitted CSP change (#29):** locate it, commit it on a branch, or discard it. Until then it is not part of the RC.
+External test pages change without notice and may themselves track testers. Synthetic pages live in `fixtures/pages/` (`shop.html`, `plain.html`, `third-party.js`): served from `localhost`, the third-party script loads from `127.0.0.1`, which is a different site. They are shared by user tests (#30) and the browser harness (#28).
+
+## 5. Decisions
+
+- **D1 — Version (#32): decided 2026-11-23.** The RC is `0.6.0-rc.1`. See §6.
+- **D2 — Participant test (#30): decided 2026-11-23.** Hard blocker. At least 3 moderated sessions on the RC candidate; recruitment starts now. Procedure: [USER_TEST_KIT_DE.md](USER_TEST_KIT_DE.md). If fewer than 3 people can be found, #30 is blocked and the RC is no-go.
+- **D3 — CSP (#29): resolved as defect.** Local change not found. One fix PR adds the manifest CSP, rewords the 9 claims to what is enforced (extension pages only, not content scripts) and adds a consistency test. Must merge before counted user tests, because it changes UI text.
+
+## 6. Version naming
+
+Every artifact names exactly one of these, so it is always clear where we are:
+
+| Name | Meaning | Where it appears |
+|---|---|---|
+| `0.3.0` | Last labelled build; content up to v0.4 programme | current manifest, package, archive (historical) |
+| "v0.4 programme", "v0.5", "v0.6" | Feature batches of PRs #23–#27, **not releases** | issue/PR titles only |
+| `0.6.0-rc.1-dev` | Work towards the RC on `main` after the version PR | manifest `version_name`; `version: 0.6.0` |
+| `0.6.0-rc.1` | Frozen RC commit after go | manifest `version_name`, git tag `v0.6.0-rc.1`, archive name, release notes |
+| `0.6.0-rc.2` … | Next candidate if rc.1 is no-go or needs a fix | same as above |
+| `v0.6.0-rc.1+tree.<hash>` | Exact build identity (existing mechanism) | `build-meta.js`, release manifest, every receipt |
+
+Rules: Chrome's `version` field takes integers only, so the label lives in `version_name`. A tag is set only on the frozen SHA after go. Gate evidence always cites `version_name` plus commit SHA. The version PR (part of #32) updates manifest, package, `build-meta.js` and rebuilds the archive in one change.
