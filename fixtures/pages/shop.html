@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Testshop Bergblick (synthetisch)</title>
+  <style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem}label{display:block;margin-top:.8rem}input{width:100%;padding:.4rem}</style>
+</head>
+<body>
+  <h1>Testshop Bergblick</h1>
+  <p><strong>Synthetische Testseite für miTch-Nutzertests.</strong> Keine echte Firma, keine echten Daten eingeben.</p>
+  <h2>Kundenkonto anlegen</h2>
+  <form onsubmit="return false">
+    <label>Vollständiger Name <input name="full_name" autocomplete="name"></label>
+    <label>Geburtsdatum <input name="birthdate" type="date" autocomplete="bday"></label>
+    <label>E-Mail <input name="email" type="email" autocomplete="email"></label>
+    <label>IBAN <input name="iban" autocomplete="off" placeholder="AT00 0000 0000 0000 0000"></label>
+    <button type="submit">Konto anlegen</button>
+  </form>
+  <script>try { localStorage.setItem("shop_session", "synthetic"); } catch (e) {}</script>
+  <!-- Cross-site: Seite läuft auf localhost, dieses Skript kommt von 127.0.0.1 (andere Site). -->
+  <script src="http://127.0.0.1:8080/third-party.js"></script>
+</body>
+</html>
