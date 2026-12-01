@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' http://127.0.0.1:1">
+  <title>Transparency browser fixture</title>
+</head>
+<body>
+  <h1>Browser surface fixture</h1>
+  <p>Use synthetic data only. This page never submits its form.</p>
+  <button id="add-form" type="button">Add a dynamic form</button>
+  <button id="change-form" type="button">Change field metadata</button>
+  <button id="canvas" type="button">Exercise canvas</button>
+  <button id="csp" type="button">Trigger blocked eval</button>
+  <button id="failure" type="button">Trigger network failure</button>
+  <output id="result" aria-live="polite"></output>
+  <div id="form-container"></div>
+  <script src="fixture.js"></script>
+</body>
+</html>
