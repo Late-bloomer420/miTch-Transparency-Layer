@@ -31,6 +31,6 @@ document.getElementById('csp').addEventListener('click', () => {
   catch { result.textContent = 'Eval blocked'; }
 });
 document.getElementById('failure').addEventListener('click', async () => {
-  try { await fetch('http://127.0.0.1:1/unreachable'); result.textContent = 'Request unexpectedly succeeded'; }
+  try { await fetch('http://127.0.0.1:8766/unreachable'); result.textContent = 'Request unexpectedly succeeded'; }
   catch { result.textContent = 'Request failed'; }
 });
