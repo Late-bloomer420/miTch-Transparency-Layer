@@ -983,8 +983,8 @@ function renderConvenerAndPrivacySignals(receipt) {
       state: "Observed",
       stateText: i18n ? i18n.getEvidenceBadge("observed", currentLocale).badgeText : "● Observed",
       meta: isDe
-        ? "Formular-/Cookie-/Speicherwerte: nie gelesen · Netzwerk-Egress: blockiert (connect-src 'none') · § 26 TDDDG Neutralität: kein wirtschaftliches Eigeninteresse."
-        : "Form/cookie/storage values: never read · Network egress: blocked (connect-src 'none') · § 26 TDDDG neutrality: zero economic self-interest."
+        ? "Formular-/Cookie-/Speicherwerte: nie gelesen · Netzwerk: Erweiterungsseiten per CSP gesperrt (connect-src 'none'), Seiten-Code ohne Netzwerkaufrufe (per Test geprüft) · § 26 TDDDG Neutralität: kein wirtschaftliches Eigeninteresse."
+        : "Form/cookie/storage values: never read · Network: extension pages blocked by CSP (connect-src 'none'), page code makes no network calls (test-checked) · § 26 TDDDG neutrality: zero economic self-interest."
     },
     {
       name: "W3C Global Privacy Control (Sec-GPC: 1)",

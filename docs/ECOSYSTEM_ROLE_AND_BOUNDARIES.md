@@ -175,7 +175,7 @@ Aligned with the **miTch Policy Manifest** (*"miTch funktioniert nicht, weil es 
 1. **Structurally Blind Provider (`BLIND_CONVENER_POSTURE.structuralBlindness`):**
    - **Never reads personal values:** `formValuesRead: false`, `cookieAndStorageValuesRead: false`.
    - **Never leaks URL secrets:** `urlQueryAndFragmentExported: false` (origin-only receipts).
-   - **Zero remote network egress:** `connect-src 'none'` enforced in `manifest.json`; offline rulepack in `rules/known-surfaces.v1.json`.
+   - **Zero remote network egress:** `connect-src 'none'` enforced for extension pages (popup, service worker) by the `manifest.json` CSP; content scripts are not covered by that CSP and are kept free of network calls by a test; offline rulepack in `rules/known-surfaces.v1.json`.
    - **Blind wallet handoff:** Uses URL hash fragments (`#demo=wallet...`) so local or remote HTTP logs never receive proof suggestion parameters.
 2. **Rule-Based Convener (`Convener statt Autoritaet`):**
    - Convenes open vocabularies (**W3C DPV v2.0** Community Group Report, **ISO/IEC TS 27560:2023**, **W3C GPC Working Draft**, **W3C FedID Digital Credentials API**, and **ToS;DR CC BY-SA 3.0** declarations) without acting as an identity authority or data broker.
