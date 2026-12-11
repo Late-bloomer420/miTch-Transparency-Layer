@@ -1,6 +1,6 @@
 if (typeof importScripts === "function") {
   try {
-    importScripts("domain-boundary.js");
+    importScripts("domain-boundary.js", "request-evidence.js");
   } catch {
     // Fallback below if running in test environment
   }
@@ -10,9 +10,38 @@ const domainBoundary =
   (typeof globalThis !== "undefined" && globalThis.MitchDomainBoundary) ||
   (typeof require === "function" ? require("./domain-boundary.js") : null);
 
+const requestEvidence =
+  (typeof globalThis !== "undefined" && globalThis.MitchRequestEvidence) ||
+  (typeof require === "function" ? require("./request-evidence.js") : null);
+
 const tabRequests = new Map();
 const MAX_DOMAINS_PER_TAB = 80;
-let collectionMode = "continuous"; // "continuous" | "on-demand"
+const MODE_STORAGE_KEY = "mitch_collection_mode";
+const PERSIST_DEBOUNCE_MS = 1000;
+
+const storageArea =
+  typeof chrome !== "undefined" && chrome.storage && chrome.storage.local ? chrome.storage.local : null;
+const activityLog = storageArea && requestEvidence ? requestEvidence.createActivityLog(storageArea) : null;
+let activityLogEnabled = false;
+const persistTimers = new Map();
+// "continuous" | "on-demand". Until the stored choice is loaded, nothing is
+// recorded, so a service-worker restart can never fall back to continuous
+// against the user's choice.
+let collectionMode = storageArea ? "loading" : "continuous";
+
+if (storageArea) {
+  storageArea
+    .get([MODE_STORAGE_KEY, requestEvidence ? requestEvidence.LOG_ENABLED_KEY : "_"])
+    .then((got) => {
+      if (collectionMode === "loading") {
+        collectionMode = got[MODE_STORAGE_KEY] === "on-demand" ? "on-demand" : "continuous";
+      }
+      activityLogEnabled = requestEvidence ? got[requestEvidence.LOG_ENABLED_KEY] === true : false;
+    })
+    .catch(() => {
+      if (collectionMode === "loading") collectionMode = "on-demand";
+    });
+}
 
 if (typeof chrome !== "undefined" && chrome.webRequest && chrome.tabs && chrome.runtime) {
   chrome.webRequest.onCompleted.addListener(
@@ -26,13 +55,19 @@ if (typeof chrome !== "undefined" && chrome.webRequest && chrome.tabs && chrome.
   );
 
   chrome.tabs.onRemoved.addListener((tabId) => {
+    finalizeTabLoad(tabId);
     tabRequests.delete(tabId);
   });
 
-  chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (changeInfo.status === "loading") {
+      finalizeTabLoad(tabId);
       tabRequests.delete(tabId);
       clearTabBadge(tabId);
+      const url = changeInfo.url || (tab && tab.url);
+      if (url && collectionMode === "continuous") {
+        getEntry(tabId, { pageUrl: url });
+      }
     }
   });
 
@@ -40,19 +75,68 @@ if (typeof chrome !== "undefined" && chrome.webRequest && chrome.tabs && chrome.
     if (!message || typeof message !== "object") return false;
 
     if (message.type === "MITCH_GET_COLLECTION_MODE") {
-      sendResponse({ collectionMode });
+      sendResponse({ collectionMode: collectionMode === "loading" ? "on-demand" : collectionMode });
       return true;
     }
 
     if (message.type === "MITCH_SET_COLLECTION_MODE") {
       collectionMode = message.collectionMode === "on-demand" ? "on-demand" : "continuous";
+      if (storageArea) {
+        storageArea.set({ [MODE_STORAGE_KEY]: collectionMode }).catch(() => {});
+      }
       if (collectionMode === "on-demand") {
         for (const tabId of tabRequests.keys()) {
+          finalizeTabLoad(tabId);
           clearTabBadge(tabId);
         }
         tabRequests.clear();
       }
+      broadcastModeToTabs(collectionMode);
       sendResponse({ ok: true, collectionMode });
+      return true;
+    }
+
+    if (message.type === "MITCH_ACTIVITY_LOG_STATUS") {
+      respondAsync(sendResponse, async () => ({
+        available: Boolean(activityLog),
+        enabled: activityLog ? await activityLog.isEnabled() : false
+      }));
+      return true;
+    }
+
+    if (message.type === "MITCH_ACTIVITY_LOG_SET_ENABLED") {
+      respondAsync(sendResponse, async () => {
+        if (!activityLog) return { available: false, enabled: false };
+        activityLogEnabled = await activityLog.setEnabled(Boolean(message.enabled));
+        if (activityLogEnabled) {
+          for (const tabId of tabRequests.keys()) schedulePersist(tabId, 0);
+        }
+        return { available: true, enabled: activityLogEnabled };
+      });
+      return true;
+    }
+
+    if (message.type === "MITCH_ACTIVITY_LOG_GET_SITE") {
+      respondAsync(sendResponse, async () => {
+        if (!activityLog) return { available: false, enabled: false, loads: [] };
+        const tabEntry = Number.isInteger(message.tabId) ? tabRequests.get(message.tabId) : null;
+        if (tabEntry && tabEntry.load) await persistTabLoad(message.tabId);
+        const siteKey = message.siteKey || (tabEntry && tabEntry.load ? tabEntry.load.siteKey : null);
+        const enabled = await activityLog.isEnabled();
+        const loads = siteKey ? await activityLog.getLoads({ siteKey, limit: 20 }) : [];
+        const comparison = loads.length > 1 ? requestEvidence.compareLoads(loads[1], loads[0]) : null;
+        return { available: true, enabled, siteKey, loads, comparison };
+      });
+      return true;
+    }
+
+    if (message.type === "MITCH_ACTIVITY_LOG_CLEAR") {
+      respondAsync(sendResponse, async () => (activityLog ? activityLog.clear() : { cleared: false }));
+      return true;
+    }
+
+    if (message.type === "MITCH_ACTIVITY_LOG_EXPORT") {
+      respondAsync(sendResponse, async () => ({ json: activityLog ? await activityLog.exportJson() : null }));
       return true;
     }
 
@@ -67,7 +151,10 @@ if (typeof chrome !== "undefined" && chrome.webRequest && chrome.tabs && chrome.
           thirdPartyDomains: [],
           domainCounts: {},
           unattributedRequestCount: 0,
-          observationWindowMs: 0
+          observationWindowMs: 0,
+          endpoints: [],
+          droppedRequestCount: 0,
+          loadStartedAt: null
         });
         return true;
       }
@@ -79,7 +166,11 @@ if (typeof chrome !== "undefined" && chrome.webRequest && chrome.tabs && chrome.
         thirdPartyDomains: Array.from(entry.domainCounts.keys()).sort(),
         domainCounts: Object.fromEntries(entry.domainCounts),
         unattributedRequestCount: entry.unattributedCount,
-        observationWindowMs: Math.max(0, Date.now() - entry.startedAt)
+        observationWindowMs: Math.max(0, Date.now() - entry.startedAt),
+        endpoints: entry.load && requestEvidence ? requestEvidence.listEndpoints(entry.load) : [],
+        droppedRequestCount: entry.load ? entry.load.droppedRequestCount : 0,
+        loadStartedAt: entry.load ? entry.load.startedAt : null,
+        siteKey: entry.load ? entry.load.siteKey : null
       });
       return true;
     }
@@ -121,7 +212,7 @@ if (typeof chrome !== "undefined" && chrome.webRequest && chrome.tabs && chrome.
 }
 
 function recordRequest(details) {
-  if (collectionMode === "on-demand") return;
+  if (collectionMode !== "continuous") return;
   if (!details || details.tabId < 0) return;
 
   if (domainBoundary && typeof domainBoundary.classifyRequestRelation === "function") {
@@ -133,9 +224,10 @@ function recordRequest(details) {
     if (rel.relation === "invalid" || rel.relation === "first-party") {
       return;
     }
-    const entry = getEntry(details.tabId);
+    const entry = getEntry(details.tabId, { siteKey: rel.contextRegistrableDomain, pageUrl: details.documentUrl });
     if (rel.relation === "unattributed") {
       entry.unattributedCount += 1;
+      if (entry.load) entry.load.unattributedRequestCount += 1;
       return;
     }
     if (rel.relation === "third-party" && rel.requestHost) {
@@ -143,6 +235,7 @@ function recordRequest(details) {
       if (entry.domainCounts.has(rel.requestHost) || entry.domainCounts.size < MAX_DOMAINS_PER_TAB) {
         entry.domainCounts.set(rel.requestHost, (entry.domainCounts.get(rel.requestHost) || 0) + 1);
       }
+      recordEndpoint(details.tabId, entry, details);
       updateTabBadge(details.tabId);
     }
     return;
@@ -173,18 +266,124 @@ function recordRequest(details) {
   updateTabBadge(details.tabId);
 }
 
-function getEntry(tabId) {
+function getEntry(tabId, context = {}) {
   if (!tabRequests.has(tabId)) {
+    const startedAt = Date.now();
+    const page = pageIdentity(context);
     tabRequests.set(tabId, {
-      startedAt: Date.now(),
+      startedAt,
       hasContentPush: false,
       thirdPartyCount: 0,
       unattributedCount: 0,
       domainCounts: new Map(),
-      pageSurfaces: {}
+      pageSurfaces: {},
+      load: requestEvidence
+        ? requestEvidence.createPageLoad({
+            loadId: `load_${startedAt}_${tabId}_${Math.random().toString(36).slice(2, 8)}`,
+            startedAt,
+            siteKey: page.siteKey,
+            origin: page.origin
+          })
+        : null
     });
   }
-  return tabRequests.get(tabId);
+  const entry = tabRequests.get(tabId);
+  if (entry.load && entry.load.siteKey === "unknown") {
+    const page = pageIdentity(context);
+    if (page.siteKey !== "unknown") {
+      entry.load.siteKey = page.siteKey;
+      entry.load.origin = page.origin;
+    }
+  }
+  return entry;
+}
+
+/** Site of the visited page: registrable domain and origin only, never path or query. */
+function pageIdentity({ siteKey, pageUrl } = {}) {
+  let origin = null;
+  let site = siteKey || null;
+  if (pageUrl) {
+    try {
+      const u = new URL(pageUrl);
+      if (u.protocol === "http:" || u.protocol === "https:") {
+        origin = u.origin;
+        site = registrableApproximation(u.hostname) || u.hostname;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return { siteKey: site || "unknown", origin };
+}
+
+function recordEndpoint(tabId, entry, details) {
+  if (!entry.load || !requestEvidence) return;
+  const desc = requestEvidence.describeRequest(details, { navigationStartedAt: entry.load.startedAt });
+  if (!desc) return;
+  const change = requestEvidence.addToPageLoad(entry.load, desc);
+  if (change.isNewEndpoint || change.newParamNames.length > 0 || change.dropped) {
+    schedulePersist(tabId, PERSIST_DEBOUNCE_MS);
+  }
+}
+
+function schedulePersist(tabId, delayMs) {
+  if (!activityLogEnabled || !activityLog) return;
+  if (persistTimers.has(tabId)) return;
+  persistTimers.set(
+    tabId,
+    setTimeout(() => {
+      persistTimers.delete(tabId);
+      persistTabLoad(tabId);
+    }, delayMs)
+  );
+}
+
+async function persistTabLoad(tabId) {
+  const entry = tabRequests.get(tabId);
+  if (!activityLogEnabled || !activityLog || !entry || !entry.load || !requestEvidence) return;
+  if (entry.load.thirdPartyRequestCount === 0 && entry.load.unattributedRequestCount === 0) return;
+  try {
+    await activityLog.upsertLoad(requestEvidence.serializePageLoad(entry.load));
+  } catch {
+    // Storage errors must never break observation.
+  }
+}
+
+function finalizeTabLoad(tabId) {
+  const timer = persistTimers.get(tabId);
+  if (timer) {
+    clearTimeout(timer);
+    persistTimers.delete(tabId);
+  }
+  persistTabLoad(tabId);
+}
+
+function broadcastModeToTabs(mode) {
+  try {
+    chrome.tabs.query({}, (tabs) => {
+      for (const tab of tabs || []) {
+        if (!tab || !Number.isInteger(tab.id) || tab.id < 0) continue;
+        try {
+          chrome.tabs.sendMessage(tab.id, { type: "MITCH_SET_COLLECTION_MODE", collectionMode: mode }, () => {
+            void chrome.runtime.lastError; // tabs without the content script
+          });
+        } catch {
+          // ignore
+        }
+      }
+    });
+  } catch {
+    // ignore
+  }
+}
+
+function respondAsync(sendResponse, fn) {
+  Promise.resolve()
+    .then(fn)
+    .then(
+      (value) => sendResponse(value),
+      () => sendResponse({ available: false, error: "activity-log-error" })
+    );
 }
 
 function clearTabBadge(tabId) {
@@ -287,8 +486,9 @@ if (typeof module === "object" && module.exports) {
     registrableApproximation,
     recordRequest,
     getTabEntry: (tabId) => tabRequests.get(tabId),
+    pageIdentity,
     setCollectionModeForTest: (mode) => {
-      collectionMode = mode === "on-demand" ? "on-demand" : "continuous";
+      collectionMode = mode === "on-demand" ? "on-demand" : mode === "loading" ? "loading" : "continuous";
     }
   };
 }

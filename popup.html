@@ -138,6 +138,13 @@
         </div>
         <p id="thirdPartyGuardrail" class="guardrail">Separates unique contacted domains, observed request counts, and local tracker-rule matches. Network contact ≠ verified payload or data sale.</p>
         <div id="thirdPartyDomainList" class="signal-list"></div>
+        <details id="requestDetailBox" class="explain-details request-detail-box">
+          <summary id="requestDetailToggle">What exactly was requested</summary>
+          <p id="requestDetailGuardrail" class="guardrail">Per request: kind, method, path and parameter names as the browser saw them. Parameter values are never read or stored.</p>
+          <div id="requestEndpointList" class="endpoint-list"></div>
+          <p id="requestCoverageNote" class="guardrail"></p>
+          <p id="requestSelfCheck" class="guardrail">Check it yourself: right-click the page → Inspect → Network, reload, filter by a domain below. Every entry here must also appear there.</p>
+        </details>
       </section>
 
       <section class="panel" aria-labelledby="fingerprint-title">
@@ -185,6 +192,26 @@
         <ul id="comparisonDiffList" class="comparison-diff-list"></ul>
       </section>
 
+      <section class="panel" aria-labelledby="activity-title">
+        <div class="section-head">
+          <h2 id="activity-title">Activity Log (per page load)</h2>
+          <span id="activityStatus" class="export-status" role="status" aria-live="polite"></span>
+        </div>
+        <p id="activityGuardrail" class="guardrail">Off by default. When on, every page load is recorded on this device with its own timestamp: the site, and per third-party request its kind, method, path and parameter names. No page paths, no values. This is a browsing history: delete it at any time.</p>
+        <div class="comparison-controls">
+          <label class="proof-bridge-optin">
+            <input id="enableActivityLogToggle" type="checkbox">
+            <span id="activityOptInLabel">Record every page load locally (opt-in)</span>
+          </label>
+        </div>
+        <ul id="activityDiffList" class="comparison-diff-list"></ul>
+        <ul id="activityLoadList" class="comparison-diff-list activity-load-list"></ul>
+        <div class="export-actions comparison-actions">
+          <button id="exportActivityLogBtn" type="button" class="action-btn secondary">Copy log (JSON)</button>
+          <button id="clearActivityLogBtn" type="button" class="action-btn tertiary">Delete log</button>
+        </div>
+      </section>
+
       <section class="panel report" aria-labelledby="report-title">
         <div class="section-head">
           <h2 id="report-title">Five-State Evidence Report</h2>
@@ -230,6 +257,7 @@
     <script src="surface-receipt.js"></script>
     <script src="i18n.js"></script>
     <script src="comparison-store.js"></script>
+    <script src="request-evidence.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

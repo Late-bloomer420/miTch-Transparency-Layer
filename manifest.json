@@ -53,6 +53,7 @@
   "permissions": [
     "activeTab",
     "cookies",
+    "storage",
     "tabs",
     "webRequest"
   ],

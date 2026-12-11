@@ -9,8 +9,8 @@
   "use strict";
   return Object.freeze({
     collectorVersion: "0.3.0",
-    sourceRevision: "v0.3.0+tree.1f64628e8506",
-    sourceTreeSha256: "1f64628e850627db4500f8a78fe1dd3916e7b930c33450973fef030cc09ad4d0",
+    sourceRevision: "v0.3.0+tree.1e2a6b41af85",
+    sourceTreeSha256: "1e2a6b41af85d24a2762b73bc74ae77b9dd16d9d7aa15ced0a832123329df9eb",
     ruleSetVersion: "visibility-rules-v1",
     scoringRuleVersion: "surface-score-v1"
   });
