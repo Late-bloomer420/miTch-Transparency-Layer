@@ -56,6 +56,26 @@
       copyProofMdBtn: "Copy human-readable Markdown",
       walletOptInLabel: "Experimental wallet deep-links (localhost only)",
       openLocalWalletBtn: "Open in local AskMI Wallet (experimental)",
+      requestDetailToggle: "What exactly was requested",
+      requestDetailGuardrail:
+        "Per request: kind, method, path and parameter names as the browser saw them. Parameter values are never read or stored.",
+      requestSelfCheck:
+        "Check it yourself: right-click the page → Inspect → Network, reload, filter by a domain below. Every entry here must also appear there.",
+      activityTitle: "Activity Log (per page load)",
+      activityGuardrail:
+        "Off by default. When on, every page load is recorded on this device with its own timestamp: the site, and per third-party request its kind, method, path and parameter names. No page paths, no values. This is a browsing history: delete it at any time.",
+      activityOptInLabel: "Record every page load locally (opt-in)",
+      exportActivityLogBtn: "Copy log (JSON)",
+      clearActivityLogBtn: "Delete log",
+      activityRetentionLabel: "Keep page loads for",
+      retention1Opt: "1 day",
+      retention7Opt: "7 days",
+      retention30Opt: "30 days",
+      storedTitle: "Stored on this device",
+      storedGuardrail:
+        "Everything this extension keeps, read live from the browser's storage. Nothing is sent anywhere; there is no server. A key not on the documented list would be marked as undocumented.",
+      storedRawToggle: "Show the raw stored data",
+      clearAllStoredBtn: "Delete everything",
       thirdPartyTitle: "Third-Party Network Activity",
       thirdPartyGuardrail:
         "Separates unique contacted domains, observed request counts, and local tracker-rule matches. Network contact ≠ verified payload or data sale.",
@@ -133,6 +153,26 @@
       copyProofMdBtn: "Lesbares Markdown kopieren",
       walletOptInLabel: "Experimentelle Wallet-Deep-Links (nur localhost)",
       openLocalWalletBtn: "In lokaler AskMI Wallet öffnen (experimentell)",
+      requestDetailToggle: "Was genau angefragt wurde",
+      requestDetailGuardrail:
+        "Pro Anfrage: Art, Methode, Pfad und Parameternamen, so wie der Browser sie gesehen hat. Parameterwerte werden nie gelesen oder gespeichert.",
+      requestSelfCheck:
+        "Selbst prüfen: Rechtsklick auf die Seite → Untersuchen → Netzwerk, neu laden, nach einer Domain unten filtern. Jeder Eintrag hier muss dort auch auftauchen.",
+      activityTitle: "Aktivitätschronik (pro Seitenaufruf)",
+      activityGuardrail:
+        "Standardmäßig aus. Wenn an, wird jeder Seitenaufruf mit eigenem Zeitstempel auf diesem Gerät festgehalten: die Website und pro Drittanbieter-Anfrage Art, Methode, Pfad und Parameternamen. Keine Seitenpfade, keine Werte. Das ist ein Browserverlauf – jederzeit löschbar.",
+      activityOptInLabel: "Jeden Seitenaufruf lokal festhalten (Opt-in)",
+      exportActivityLogBtn: "Chronik kopieren (JSON)",
+      clearActivityLogBtn: "Chronik löschen",
+      activityRetentionLabel: "Seitenaufrufe behalten für",
+      retention1Opt: "1 Tag",
+      retention7Opt: "7 Tage",
+      retention30Opt: "30 Tage",
+      storedTitle: "Auf diesem Gerät gespeichert",
+      storedGuardrail:
+        "Alles, was diese Erweiterung aufbewahrt, live aus dem Browserspeicher gelesen. Nichts wird irgendwohin gesendet; es gibt keinen Server. Ein Schlüssel, der nicht in der dokumentierten Liste steht, würde als undokumentiert markiert.",
+      storedRawToggle: "Gespeicherte Rohdaten anzeigen",
+      clearAllStoredBtn: "Alles löschen",
       thirdPartyTitle: "Drittanbieter-Netzwerkaktivität",
       thirdPartyGuardrail:
         "Trennt kontaktierte Domains, beobachtete Anfragezahlen und lokale Tracker-Regeltreffer. Netzwerkkontakt ≠ verifizierter Inhalt oder Datenverkauf.",
@@ -190,13 +230,18 @@
       },
       {
         permission: "tabs",
-        reason: "Identifies the active tab ID to request DOM surface metadata and resets counters on navigation.",
-        neverReads: "Never records cross-tab browsing history."
+        reason: "Identifies the active tab ID to request DOM surface metadata and starts a new record per page load.",
+        neverReads: "Keeps no browsing history unless you switch on the activity log; then only site and origin per load, on this device."
       },
       {
         permission: "webRequest",
-        reason: "Counts outbound request hostnames to distinguish first-party vs. third-party domains.",
-        neverReads: "Never inspects request bodies, POST payloads, or auth headers."
+        reason: "Records third-party requests: host, kind, method, masked path, parameter names, status and timing.",
+        neverReads: "Never reads parameter values, request bodies, POST payloads, headers or cookies."
+      },
+      {
+        permission: "storage",
+        reason: "Remembers your collection mode across restarts and holds the opt-in activity log on this device.",
+        neverReads: "Nothing is synced or sent. Switching the activity log off deletes it."
       },
       {
         permission: "host_permissions (http/https)",
@@ -217,13 +262,18 @@
       },
       {
         permission: "tabs",
-        reason: "Ermittelt die aktive Tab-ID für DOM-Metadatenabfragen und setzt Zähler bei Navigation zurück.",
-        neverReads: "Speichert niemals eine tab-übergreifende Browser-Chronik."
+        reason: "Ermittelt die aktive Tab-ID für DOM-Metadatenabfragen und beginnt pro Seitenaufruf einen neuen Eintrag.",
+        neverReads: "Führt keinen Verlauf, außer Sie schalten die Aktivitätschronik ein; dann nur Website und Origin pro Aufruf, auf diesem Gerät."
       },
       {
         permission: "webRequest",
-        reason: "Zählt kontaktierte Hostnamen zur Trennung von Erst- und Drittanbieter-Domains.",
-        neverReads: "Liest niemals Request-Bodies, POST-Daten oder Authentifizierungs-Header."
+        reason: "Erfasst Anfragen an Drittanbieter: Host, Art, Methode, maskierter Pfad, Parameternamen, Status und Zeitpunkt.",
+        neverReads: "Liest niemals Parameterwerte, Request-Bodies, POST-Daten, Header oder Cookies."
+      },
+      {
+        permission: "storage",
+        reason: "Merkt sich den Beobachtungsmodus über Neustarts und hält die Opt-in-Aktivitätschronik auf diesem Gerät.",
+        neverReads: "Nichts wird synchronisiert oder gesendet. Ausschalten der Chronik löscht sie."
       },
       {
         permission: "host_permissions (http/https)",

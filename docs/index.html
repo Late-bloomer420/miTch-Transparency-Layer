@@ -133,7 +133,7 @@
           <li>current website domain and page title</li>
           <li>cookies associated with the current website</li>
           <li>localStorage and sessionStorage usage</li>
-          <li>browser-visible network requests</li>
+          <li>browser-visible network requests to other websites: host, kind of request, method, path (with identifier-like parts masked), the names of query parameters (never their values), status and timing</li>
           <li>browser permission states</li>
           <li>fingerprinting-related browser surfaces such as Canvas, WebGL, AudioContext, WebRTC, and Content Security Policy (CSP) <code>eval()</code> status</li>
           <li>form input attribute metadata (<code>name</code>, <code>id</code>, <code>autocomplete</code>, <code>placeholder</code>, <code>aria-label</code>, <code>type</code>) to display local data-minimization hints and AskMI Proof Bridge minimal-claim suggestions — the extension <strong>never</strong> reads, inspects, or stores values typed into form fields</li>
@@ -142,6 +142,12 @@
         <h2>Local Processing Only</h2>
         <p>All analysis — including the AskMI Visibility Layer and Proof Bridge (v0.3) — is performed 100% locally in the user's browser.</p>
         <p>miTch Transparency Layer does not operate a backend server, does not create user accounts, and does not transmit analyzed data or proof suggestions to the developer, to any remote wallet/verifier, or to any third party. Copying a report or proof suggestion writes only to the user's local clipboard when explicitly clicked by the user.</p>
+
+        <h2>Optional Activity Log</h2>
+        <p>The activity log is off by default. If you switch it on, the extension stores each page load on your device (<code>chrome.storage.local</code>): the site's domain and origin (no page path or query) and the request details listed above, with a timestamp. This is a browsing history kept only on your device. You choose how long each page load is kept: 1, 7 (default) or 30 days. Older loads are deleted automatically, and at most 300 are kept. Switching the log off deletes it, and "Delete log" deletes it at any time.</p>
+
+        <h2>What Is Stored and How to See It</h2>
+        <p>The extension has no server and sends nothing. The popup section "Stored on this device" lists every value the extension keeps, read live from the browser's storage, with its purpose and lifetime, shows the raw stored data, and has a "Delete everything" button. Besides the optional activity log, the extension stores your observation mode, the popup language, and the on/off state of optional features you switched on (and their before/after snapshots, if you use them).</p>
 
         <h2>No Sale or Sharing of Data</h2>
         <p>miTch Transparency Layer does not sell, share, or transfer user data to third parties.</p>

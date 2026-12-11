@@ -3,22 +3,22 @@
   "packageName": "mitch-transparency-layer",
   "status": "experimental-local-only",
   "manifestVersion": "0.3.0",
-  "sourceRevision": "v0.3.0+tree.1f64628e8506",
-  "sourceTreeSha256": "1f64628e850627db4500f8a78fe1dd3916e7b930c33450973fef030cc09ad4d0",
+  "sourceRevision": "v0.3.0+tree.0687af3968a4",
+  "sourceTreeSha256": "0687af3968a4b04eb45dfde56bebee0d31bbc261e4db211635be5de27f686869",
   "ruleSetVersion": "visibility-rules-v1",
   "scoringRuleVersion": "surface-score-v1",
   "privacyPolicy": {
     "markdownPath": "PRIVACY_POLICY.md",
-    "markdownSha256": "e4302e3bf6c2af0fe2aac4c4e5c2b995a233c65f710c3a886a03e52d4e6c3738",
+    "markdownSha256": "2fcad9723cbe72d7e57d1df6a595264a752009febc58c566c0312c0dd306b426",
     "docsHtmlPath": "docs/index.html",
-    "docsHtmlSha256": "2da1adb2fbbef62e6d20f8b5b44aeb88d77267de6379d4c380507e8cbfe6a9a0",
+    "docsHtmlSha256": "db244b55809d0988354130f06c0a1973a917f740d5f63e68d42a5e5cee587dc5",
     "parityVerified": true
   },
   "archive": {
     "path": "release/mitch-transparency-layer-v0.3.0.zip",
     "format": "pkzip-store-deterministic",
-    "bytes": 294333,
-    "sha256": "ac893e3a9bf5b035bd05b614110502999db766b7d32a89f7f4619994d79af0a5"
+    "bytes": 354656,
+    "sha256": "67db2dbbe9daf195bd132f77a4617cf67b16ee0bfd8c5b8d241dba5d034990c2"
   },
   "commands": {
     "test": "node --test test/*.test.mjs",
@@ -27,18 +27,18 @@
   "packagedFiles": [
     {
       "path": "PRIVACY_POLICY.md",
-      "bytes": 1963,
-      "sha256": "e4302e3bf6c2af0fe2aac4c4e5c2b995a233c65f710c3a886a03e52d4e6c3738"
+      "bytes": 3169,
+      "sha256": "2fcad9723cbe72d7e57d1df6a595264a752009febc58c566c0312c0dd306b426"
     },
     {
       "path": "background.js",
-      "bytes": 9457,
-      "sha256": "d7c1cf718c8e6ee3dda1846e994f2b35d51b432f64940b1f29aad1b5d2181f62"
+      "bytes": 18402,
+      "sha256": "1976e605f636a7cd97b90411956b1582be980b7212d7a0b812c48bc7c1f535db"
     },
     {
       "path": "build-meta.js",
       "bytes": 619,
-      "sha256": "44a956535d0930799e3119639cf0d4c9c5ff2d6280383410b70ab6a50327bb64"
+      "sha256": "7dca78191ac7167b32580254268f7859e934418dd3c18d3f9e4836708cb63de7"
     },
     {
       "path": "comparison-store.js",
@@ -57,8 +57,8 @@
     },
     {
       "path": "i18n.js",
-      "bytes": 33358,
-      "sha256": "b477cef03826e802d8029672c9addfce83c985f05e9307e290018e05d1397373"
+      "bytes": 37067,
+      "sha256": "da31dc3b91f9e1033e9951c680ecdf4f913f0f60423e5002db783f24bbc7965e"
     },
     {
       "path": "icons/icon-128.png",
@@ -82,8 +82,8 @@
     },
     {
       "path": "manifest.json",
-      "bytes": 1412,
-      "sha256": "47d67a4bd9f3e69cad0acf592e1393bb2c9a0d9ec2c4997134dd898aa09982a1"
+      "bytes": 1427,
+      "sha256": "eddc50dafb16271c4dae45c8d294f31492c37f1665f2898a0037be1ea92e07a7"
     },
     {
       "path": "page-observer.js",
@@ -92,18 +92,18 @@
     },
     {
       "path": "popup.css",
-      "bytes": 10824,
-      "sha256": "8a1eeac981c8706e1820612c1042a0d80db5dc2f3c1b73da35ead28a96634187"
+      "bytes": 11848,
+      "sha256": "eb32625f47dfda55412ee12cc3f0884638ed6c0e8838a3640132bfa093db9018"
     },
     {
       "path": "popup.html",
-      "bytes": 12824,
-      "sha256": "b7f870bb88df1171836ff05d395a03e5856dd57270525fa14616a65e6ff7f770"
+      "bytes": 16414,
+      "sha256": "facd25dfb84c10a5d5697fb608d5579583b31022717f8e74ce95ec7b52f0cc6f"
     },
     {
       "path": "popup.js",
-      "bytes": 50148,
-      "sha256": "13d360b6d873551e722509a627647ef9a30e1d1071ff1dbbc39a2ae8297426de"
+      "bytes": 68229,
+      "sha256": "a30b9c4ee62cdf6042dd144503326c8eb4862ef58416840a6e86566c89c406de"
     },
     {
       "path": "proof-bridge.js",
@@ -111,9 +111,19 @@
       "sha256": "4b388a1424a32c38c79dd489502c26a16e5b5d5d87074ee68d089cf931d63dc9"
     },
     {
+      "path": "request-evidence.js",
+      "bytes": 18604,
+      "sha256": "5dcb0b943cacb12a184f5d903508111ec90eb96f1f83b004f6c30c148ef20bc8"
+    },
+    {
       "path": "standards-mapping.js",
       "bytes": 19325,
       "sha256": "755e1dc722658d892e7d21b369b76b78c24daa77617165e585a5d43403d10039"
+    },
+    {
+      "path": "storage-inventory.js",
+      "bytes": 4919,
+      "sha256": "ebf3434d0cb8e5349cc05b6a2e0de1b3cd06180640c23887d115ce6d5581263f"
     },
     {
       "path": "surface-receipt.js",

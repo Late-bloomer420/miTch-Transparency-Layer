@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Shop Test</title></head><body>
+<h1>Synthetic shop</h1>
+<img src="http://www.facebook.com:8080/tr?id=12345&ev=PageView&noscript=1" width="1" height="1">
+<script src="http://cdn.vendor.test:8080/lib.js"></script>
+<script>
+setTimeout(() => {
+  fetch("http://cdn.vendor.test:8080/users/48213377/collect?cid=999&uid=secretvalue", { method: "POST", body: "email=jane@example.org", mode: "no-cors" });
+  const n = Number(localStorage.getItem("visits") || 0) + 1;
+  localStorage.setItem("visits", String(n));
+  if (n >= 2) navigator.sendBeacon("http://new.tracker.test:8080/beacon?ev=second&sid=topsecret", "x");
+}, 1200);
+</script></body></html>

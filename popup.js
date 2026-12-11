@@ -3,6 +3,8 @@ const $ = (id) => (typeof document !== "undefined" ? document.getElementById(id)
 let latestReceipt = null;
 let currentLocale = "en";
 let baselineComparisonSnapshot = null;
+let latestRequestData = null;
+let currentTabId = null;
 
 const WALLET_DEEPLINK_OPTIN_KEY = "mitch_experimental_wallet_deeplink";
 const LOCALE_STORAGE_KEY = "mitch_ui_locale";
@@ -28,6 +30,8 @@ if (typeof document !== "undefined" && typeof document.addEventListener === "fun
   document.addEventListener("DOMContentLoaded", () => {
     initLocaleAndModeControls();
     bindExportButtons();
+    bindActivityLogControls();
+    bindStoredDataControls();
     bindProofBridgeButtons();
     bindComparisonControls();
     init();
@@ -154,6 +158,22 @@ function applyStaticTranslations(locale = currentLocale) {
     ["walletOptInLabel", "walletOptInLabel"],
     ["openLocalWalletBtn", "openLocalWalletBtn"],
     ["third-party-title", "thirdPartyTitle"],
+    ["requestDetailToggle", "requestDetailToggle"],
+    ["requestDetailGuardrail", "requestDetailGuardrail"],
+    ["requestSelfCheck", "requestSelfCheck"],
+    ["activity-title", "activityTitle"],
+    ["activityGuardrail", "activityGuardrail"],
+    ["activityOptInLabel", "activityOptInLabel"],
+    ["exportActivityLogBtn", "exportActivityLogBtn"],
+    ["clearActivityLogBtn", "clearActivityLogBtn"],
+    ["activityRetentionLabel", "activityRetentionLabel"],
+    ["retention1Opt", "retention1Opt"],
+    ["retention7Opt", "retention7Opt"],
+    ["retention30Opt", "retention30Opt"],
+    ["stored-title", "storedTitle"],
+    ["storedGuardrail", "storedGuardrail"],
+    ["storedRawToggle", "storedRawToggle"],
+    ["clearAllStoredBtn", "clearAllStoredBtn"],
     ["thirdPartyGuardrail", "thirdPartyGuardrail"],
     ["fingerprint-title", "fingerprintTitle"],
     ["fingerprintGuardrail", "fingerprintGuardrail"],
@@ -518,6 +538,7 @@ async function init() {
     }
 
     const url = new URL(tab.url);
+    currentTabId = tab.id;
     const [cookies, contentData, requestData, permissions] = await Promise.all([
       getCookies(url),
       getContentData(tab.id),
@@ -525,6 +546,7 @@ async function init() {
       getPermissions()
     ]);
 
+    latestRequestData = requestData;
     const combinedNetwork = receiptEngine.combineNetworkSources(
       requestData,
       contentData && contentData.available ? contentData.requests : { available: false }
@@ -895,6 +917,8 @@ function renderReceipt(receipt) {
   renderConvenerAndPrivacySignals(receipt);
   renderVisibilityLayer(receipt.visibility);
   renderThirdPartyDomains(receipt.network);
+  renderRequestEndpoints();
+  renderActivityLog().then(renderStoredData);
 
   renderSignals(
     "fingerprintList",
@@ -1200,6 +1224,413 @@ function renderThirdPartyDomains(network) {
       };
     })
   );
+}
+
+function typeLabel(type) {
+  const evidence = globalThis.MitchRequestEvidence;
+  const entry = evidence && evidence.RESOURCE_TYPES[type];
+  if (!entry) return type;
+  return currentLocale === "de" ? entry.de : entry.en;
+}
+
+function formatOffset(ms) {
+  if (ms === null || ms === undefined) return currentLocale === "de" ? "Zeitpunkt unbekannt" : "time unknown";
+  const s = ms / 1000;
+  const n = s < 10 ? s.toFixed(1) : Math.round(s).toString();
+  return currentLocale === "de" ? `${n.replace(".", ",")} s nach Laden` : `${n} s after load`;
+}
+
+function appendLine(parent, className, text) {
+  const p = document.createElement("div");
+  p.className = className;
+  p.textContent = text;
+  parent.appendChild(p);
+  return p;
+}
+
+/**
+ * Renders per-endpoint request evidence in three layers: what the browser
+ * observed, what the endpoint is publicly documented for (with source), and
+ * what stays unknown.
+ */
+function renderRequestEndpoints(requestData = latestRequestData) {
+  const container = $("requestEndpointList");
+  const coverageEl = $("requestCoverageNote");
+  if (!container || typeof document === "undefined") return;
+  const de = currentLocale === "de";
+  const endpoints = requestData && Array.isArray(requestData.endpoints) ? requestData.endpoints : [];
+  const coverage = [];
+
+  if (!requestData || requestData.available === false) {
+    coverage.push(de ? "Anfragen-Details nicht verfügbar (Hintergrunddienst nicht erreichbar)." : "Request details unavailable (background worker unreachable).");
+  } else if (requestData.collectionMode === "on-demand") {
+    coverage.push(
+      de
+        ? "Modus „Auf Anfrage“: Netzwerkanfragen werden nicht aufgezeichnet. Für Details auf Dauerbeobachtung stellen und die Seite neu laden."
+        : "On-demand mode: network requests are not recorded. Switch to continuous and reload the page to see details."
+    );
+  } else {
+    coverage.push(
+      de
+        ? "Erfasst nur Anfragen an andere Websites seit dem Laden dieses Tabs. Anfragen davor, von Service Workern der Seite oder von anderen Erweiterungen fehlen."
+        : "Covers requests to other sites since this tab loaded. Earlier requests, requests from the page's service workers, and other extensions' requests are missing."
+    );
+    if (requestData.droppedRequestCount > 0) {
+      coverage.push(
+        de
+          ? `${requestData.droppedRequestCount} Anfragen über dem Limit wurden gezählt, aber nicht im Detail erfasst.`
+          : `${requestData.droppedRequestCount} requests above the limit were counted but not recorded in detail.`
+      );
+    }
+    if (requestData.unattributedRequestCount > 0) {
+      coverage.push(
+        de
+          ? `${requestData.unattributedRequestCount} Anfragen ließen sich keiner Seite zuordnen und fehlen hier.`
+          : `${requestData.unattributedRequestCount} requests could not be attributed to a page and are not listed.`
+      );
+    }
+  }
+  if (coverageEl) coverageEl.textContent = coverage.join(" ");
+
+  if (endpoints.length === 0) {
+    container.replaceChildren();
+    appendLine(
+      container,
+      "endpoint-empty",
+      de ? "Keine Anfragen-Details für diesen Tab erfasst (nicht erfasst ≠ nicht vorhanden)." : "No request details recorded for this tab (not recorded ≠ absent)."
+    );
+    return;
+  }
+
+  const byHost = new Map();
+  for (const ep of endpoints) {
+    if (!byHost.has(ep.host)) byHost.set(ep.host, []);
+    byHost.get(ep.host).push(ep);
+  }
+
+  const blocks = [];
+  for (const [host, eps] of byHost) {
+    const block = document.createElement("div");
+    block.className = "endpoint-host";
+    const total = eps.reduce((sum, e) => sum + (e.count || 0), 0);
+    appendLine(block, "endpoint-host-name", `${host} · ${total} ${de ? "Anfr." : "req"}`);
+    const ul = document.createElement("ul");
+    ul.className = "endpoint-rows";
+    for (const ep of eps) {
+      const li = document.createElement("li");
+      li.className = "endpoint-row observed";
+      appendLine(li, "endpoint-what", `● ${typeLabel(ep.type)} · ${ep.method} · ${ep.path}`);
+      const params = ep.paramNames && ep.paramNames.length
+        ? `${de ? "Parameter (nur Namen)" : "Parameters (names only)"}: ${ep.paramNames.join(", ")}`
+        : de ? "Keine Parameter in der Adresse" : "No parameters in the address";
+      const unreadable = ep.unreadableParamNameCount
+        ? de ? ` · ${ep.unreadableParamNameCount} unlesbare Namen ausgelassen` : ` · ${ep.unreadableParamNameCount} unreadable names omitted`
+        : "";
+      appendLine(li, "endpoint-meta", params + unreadable);
+      const when =
+        ep.count > 1
+          ? `${ep.count}× · ${de ? "erstmals" : "first"} ${formatOffset(ep.firstOffsetMs)} · ${de ? "zuletzt" : "last"} ${formatOffset(ep.lastOffsetMs)}`
+          : `1× · ${formatOffset(ep.firstOffsetMs)}`;
+      const result = ep.errors && ep.errors.length
+        ? `${de ? "Fehlgeschlagen" : "Failed"}: ${ep.errors.join(", ")}`
+        : ep.statuses && ep.statuses.length
+          ? `Status ${ep.statuses.join(", ")}`
+          : "";
+      appendLine(li, "endpoint-meta", [when, result, ep.fromCacheCount ? (de ? "teils aus Cache" : "partly from cache") : ""].filter(Boolean).join(" · "));
+      if (ep.known) {
+        const k = document.createElement("div");
+        k.className = "endpoint-known declared";
+        k.append(`◈ ${de ? "Bekannt als" : "Documented as"}: ${de ? ep.known.label.de : ep.known.label.en} — `);
+        const a = document.createElement("a");
+        a.href = ep.known.source;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = de ? "Quelle" : "source";
+        k.append(a);
+        k.append(de ? " (Herstellerangabe, nicht beobachtet)" : " (vendor documentation, not observed)");
+        li.appendChild(k);
+      }
+      ul.appendChild(li);
+    }
+    block.appendChild(ul);
+    blocks.push(block);
+  }
+  const unknown = document.createElement("div");
+  unknown.className = "endpoint-unknown unknown";
+  unknown.textContent = de
+    ? "? Unbekannt: Was mitgeschickt wurde (Werte, Inhalte), was die Server speichern, wie lange, und an wen sie es weitergeben, kann der Browser nicht sehen."
+    : "? Unknown: what was sent (values, bodies), what the servers store, for how long, and who they share it with cannot be seen from the browser.";
+  container.replaceChildren(...blocks, unknown);
+}
+
+async function sendToBackground(message) {
+  if (typeof chrome === "undefined" || !chrome.runtime || typeof chrome.runtime.sendMessage !== "function") {
+    return null;
+  }
+  try {
+    return await chrome.runtime.sendMessage(message);
+  } catch {
+    return null;
+  }
+}
+
+function formatTimestamp(ms) {
+  try {
+    return new Date(ms).toLocaleString(currentLocale === "de" ? "de-AT" : "en-GB", {
+      dateStyle: "short",
+      timeStyle: "medium"
+    });
+  } catch {
+    return new Date(ms).toISOString();
+  }
+}
+
+function describeEndpointShort(e) {
+  return `${e.host} · ${typeLabel(e.type)} · ${e.method} ${e.path}`;
+}
+
+async function renderActivityLog() {
+  const toggle = $("enableActivityLogToggle");
+  const listEl = $("activityLoadList");
+  const diffEl = $("activityDiffList");
+  if (!listEl || !diffEl) return;
+  const de = currentLocale === "de";
+  const res = await sendToBackground({ type: "MITCH_ACTIVITY_LOG_GET_SITE", tabId: currentTabId });
+  if (!res || res.available === false) {
+    if (toggle) toggle.disabled = true;
+    fillList("activityLoadList", [de ? "Chronik nicht verfügbar." : "Activity log unavailable."], "unavailable", "⊘");
+    diffEl.replaceChildren();
+    return;
+  }
+  if (toggle) {
+    toggle.disabled = false;
+    toggle.checked = Boolean(res.enabled);
+  }
+  renderRetentionStatus(res.status);
+  if (!res.enabled) {
+    fillList("activityLoadList", [de ? "Aus. Es wird nichts festgehalten." : "Off. Nothing is recorded."], "not-observed", "○");
+    diffEl.replaceChildren();
+    return;
+  }
+  const loads = Array.isArray(res.loads) ? res.loads : [];
+  if (loads.length === 0) {
+    fillList(
+      "activityLoadList",
+      [de ? `Noch keine Aufrufe für ${res.siteKey || "diese Website"} festgehalten. Seite neu laden.` : `No loads recorded for ${res.siteKey || "this site"} yet. Reload the page.`],
+      "not-observed",
+      "○"
+    );
+    diffEl.replaceChildren();
+    return;
+  }
+
+  fillList(
+    "activityLoadList",
+    loads.map((l, i) => {
+      const domains = new Set((l.endpoints || []).map((e) => e.host)).size;
+      const label = i === 0 ? (de ? " (dieser Aufruf)" : " (this load)") : "";
+      return de
+        ? `${formatTimestamp(l.startedAt)}${label}: ${l.thirdPartyRequestCount} Anfragen an ${domains} Domains, ${(l.endpoints || []).length} Endpunkte`
+        : `${formatTimestamp(l.startedAt)}${label}: ${l.thirdPartyRequestCount} requests to ${domains} domains, ${(l.endpoints || []).length} endpoints`;
+    }),
+    "observed",
+    "●"
+  );
+
+  const c = res.comparison;
+  if (!c) {
+    fillList("activityDiffList", [de ? "Erster festgehaltener Aufruf dieser Website – noch kein Vergleich." : "First recorded load of this site – nothing to compare yet."], "not-observed", "Δ");
+    return;
+  }
+  const lines = [];
+  const since = de ? `seit dem Aufruf vom ${formatTimestamp(loads[1].startedAt)}` : `since the load at ${formatTimestamp(loads[1].startedAt)}`;
+  if (c.unchanged) {
+    lines.push(de ? `Keine neuen oder weggefallenen Datenflüsse ${since}.` : `No new or dropped data flows ${since}.`);
+  }
+  for (const e of c.newEndpoints) lines.push(`${de ? "Neu" : "New"} ${since}: ${describeEndpointShort(e)}`);
+  for (const p of c.newParamNames) {
+    lines.push(`${de ? "Neue Parameternamen" : "New parameter names"}: ${p.host}${p.path} → ${p.names.join(", ")}`);
+  }
+  for (const e of c.goneEndpoints) lines.push(`${de ? "Diesmal nicht beobachtet" : "Not observed this time"}: ${describeEndpointShort(e)}`);
+  lines.push(
+    de
+      ? `Drittanbieter-Anfragen: ${c.requestCountBefore} → ${c.requestCountAfter}. Ein Aufruf ist nie vollständig: fehlende Einträge können auch an Timing oder Cache liegen.`
+      : `Third-party requests: ${c.requestCountBefore} → ${c.requestCountAfter}. No load is complete: missing entries can also be timing or cache.`
+  );
+  fillList("activityDiffList", lines, "observed", "Δ");
+}
+
+function renderRetentionStatus(status) {
+  const el = $("activityRetentionStatus");
+  const select = $("activityRetentionSelect");
+  const de = currentLocale === "de";
+  if (select && status && status.retentionDays) select.value = String(status.retentionDays);
+  if (!el) return;
+  if (!status || !status.enabled) {
+    el.textContent = de
+      ? "Aus: nichts wird festgehalten. Beim Einschalten gilt der gewählte Zeitraum."
+      : "Off: nothing is recorded. When you switch it on, the chosen period applies.";
+    return;
+  }
+  const days = status.retentionDays;
+  const base = de
+    ? `${status.count} Aufrufe gespeichert. Jeder wird ${days === 1 ? "nach 1 Tag" : `nach ${days} Tagen`} automatisch gelöscht.`
+    : `${status.count} loads stored. Each is deleted automatically after ${days === 1 ? "1 day" : `${days} days`}.`;
+  const next = status.nextDeletionAt
+    ? de
+      ? ` Nächste automatische Löschung: ${formatTimestamp(status.nextDeletionAt)}.`
+      : ` Next automatic deletion: ${formatTimestamp(status.nextDeletionAt)}.`
+    : "";
+  el.textContent = base + next;
+}
+
+function readPopupStorage() {
+  const out = {};
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      out[key] = window.localStorage.getItem(key);
+    }
+  } catch {
+    // ignore
+  }
+  return out;
+}
+
+async function renderStoredData() {
+  const listEl = $("storedList");
+  const rawEl = $("storedRawView");
+  const inv = globalThis.MitchStorageInventory;
+  if (!listEl || !inv) return;
+  const de = currentLocale === "de";
+  const res = await sendToBackground({ type: "MITCH_STORAGE_DUMP" });
+  const extensionStored = res && res.available ? res.stored || {} : {};
+  const popupStored = readPopupStorage();
+  const rows = [...inv.describeStored(extensionStored, "extension"), ...inv.describeStored(popupStored, "popup")];
+
+  if (rows.length === 0) {
+    fillList("storedList", [de ? "Nichts gespeichert." : "Nothing stored."], "not-observed", "○");
+  } else {
+    listEl.replaceChildren(
+      ...rows.map((r) => {
+        const li = document.createElement("li");
+        li.className = r.documented ? "observed" : "unavailable stored-undocumented";
+        const where = r.area === "extension" ? (de ? "Erweiterungsspeicher" : "extension storage") : de ? "Popup-Speicher" : "popup storage";
+        const size = r.bytes < 1024 ? `${r.bytes} B` : `${(r.bytes / 1024).toFixed(1)} KB`;
+        if (!r.documented) {
+          li.textContent = de
+            ? `⚠ ${r.key} (${where}, ${size}): NICHT dokumentiert. Bitte als Fehler melden.`
+            : `⚠ ${r.key} (${where}, ${size}): NOT documented. Please report this as a bug.`;
+          return li;
+        }
+        const e = r.entry;
+        const loads = r.loadCount !== null ? (de ? ` · ${r.loadCount} Aufrufe` : ` · ${r.loadCount} loads`) : "";
+        li.textContent = `● ${de ? e.purpose.de : e.purpose.en} (${size}${loads}): ${de ? e.contains.de : e.contains.en}. ${de ? e.lifetime.de : e.lifetime.en}.`;
+        return li;
+      })
+    );
+  }
+  if (rawEl) {
+    const raw = JSON.stringify({ extensionStorage: extensionStored, popupStorage: popupStored }, null, 2);
+    const LIMIT = 50000;
+    rawEl.textContent =
+      raw.length > LIMIT
+        ? raw.slice(0, LIMIT) + (de ? "\n… gekürzt. Vollständig über „Chronik kopieren (JSON)“." : "\n… truncated. Full log via “Copy log (JSON)”.")
+        : raw;
+  }
+}
+
+function bindStoredDataControls() {
+  const btn = $("clearAllStoredBtn");
+  if (!btn) return;
+  btn.addEventListener("click", async () => {
+    const de = currentLocale === "de";
+    await sendToBackground({ type: "MITCH_STORAGE_CLEAR_ALL" });
+    try {
+      window.localStorage.clear();
+    } catch {
+      // ignore
+    }
+    baselineComparisonSnapshot = null;
+    for (const id of ["enableTimelineToggle", "enableActivityLogToggle", "enableWalletDeepLinkToggle"]) {
+      const el = $(id);
+      if (el) el.checked = false;
+    }
+    const diffList = $("comparisonDiffList");
+    if (diffList) diffList.replaceChildren();
+    const el = $("storedStatus");
+    if (el) {
+      el.textContent = de ? "Alles gelöscht ✓ (nur Ihre Moduswahl bleibt)" : "Everything deleted ✓ (only your mode choice is kept)";
+    }
+    await renderActivityLog();
+    await renderStoredData();
+  });
+}
+
+function setActivityStatus(text) {
+  const el = $("activityStatus");
+  if (!el) return;
+  el.textContent = text;
+  setTimeout(() => {
+    if (el.textContent === text) el.textContent = "";
+  }, 2400);
+}
+
+function bindActivityLogControls() {
+  const toggle = $("enableActivityLogToggle");
+  const exportBtn = $("exportActivityLogBtn");
+  const clearBtn = $("clearActivityLogBtn");
+  if (toggle) {
+    toggle.addEventListener("change", async () => {
+      const retentionSelect = $("activityRetentionSelect");
+      const res = await sendToBackground({
+        type: "MITCH_ACTIVITY_LOG_SET_ENABLED",
+        enabled: Boolean(toggle.checked),
+        retentionDays: retentionSelect ? Number(retentionSelect.value) : undefined
+      });
+      const de = currentLocale === "de";
+      if (res && res.enabled) {
+        setActivityStatus(de ? "Chronik an ✓" : "Log on ✓");
+      } else {
+        setActivityStatus(de ? "Chronik aus, alles gelöscht ✓" : "Log off, everything deleted ✓");
+      }
+      await renderActivityLog();
+      renderStoredData();
+    });
+  }
+  const retentionSelect = $("activityRetentionSelect");
+  if (retentionSelect) {
+    retentionSelect.addEventListener("change", async () => {
+      const res = await sendToBackground({ type: "MITCH_ACTIVITY_LOG_SET_RETENTION", retentionDays: Number(retentionSelect.value) });
+      const de = currentLocale === "de";
+      if (res && res.removed > 0) {
+        setActivityStatus(de ? `${res.removed} ältere Aufrufe gelöscht ✓` : `${res.removed} older loads deleted ✓`);
+      }
+      await renderActivityLog();
+      renderStoredData();
+    });
+  }
+  if (exportBtn) {
+    exportBtn.addEventListener("click", async () => {
+      const res = await sendToBackground({ type: "MITCH_ACTIVITY_LOG_EXPORT" });
+      const de = currentLocale === "de";
+      try {
+        if (!res || !res.json) throw new Error("no log");
+        await navigator.clipboard.writeText(res.json);
+        setActivityStatus(de ? "Chronik kopiert ✓" : "Log copied ✓");
+      } catch {
+        setActivityStatus(de ? "Kopieren fehlgeschlagen" : "Copy failed");
+      }
+    });
+  }
+  if (clearBtn) {
+    clearBtn.addEventListener("click", async () => {
+      await sendToBackground({ type: "MITCH_ACTIVITY_LOG_CLEAR" });
+      setActivityStatus(currentLocale === "de" ? "Chronik gelöscht ✓" : "Log deleted ✓");
+      await renderActivityLog();
+      renderStoredData();
+    });
+  }
 }
 
 function renderSignals(containerId, signals) {

@@ -42,8 +42,16 @@ test("#16 — German (DE) and English (EN) UI dictionaries and fixed evidence ba
     assert.ok(deBadge.badgeText.startsWith(symbol));
   }
 
-  assert.equal(getPermissionExplanations("en").length, 5);
-  assert.equal(getPermissionExplanations("de").length, 5);
+  // Every manifest permission is explained in the popup, in both languages.
+  const manifest = require("../manifest.json");
+  const expected = [...manifest.permissions].sort();
+  for (const locale of ["en", "de"]) {
+    const explained = getPermissionExplanations(locale)
+      .map((p) => p.permission)
+      .filter((name) => !name.startsWith("host_permissions"))
+      .sort();
+    assert.deepEqual(explained, expected, locale);
+  }
 });
 
 test("#16 — buildSignalExplanation provides bounded 6-part explanations in both EN and DE without legal or data-sale overclaims", () => {
