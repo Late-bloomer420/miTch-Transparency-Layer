@@ -701,3 +701,18 @@ summary:focus-visible {
 .endpoint-unknown {
   margin-top: 4px;
 }
+
+.stored-raw {
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 10px;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+
+.stored-undocumented {
+  color: #ff9ab0;
+  font-weight: 700;
+}

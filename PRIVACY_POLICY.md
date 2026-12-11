@@ -22,7 +22,11 @@ miTch Transparency Layer does not operate a backend server, does not create user
 
 ## Optional Activity Log
 
-The activity log is off by default. If you switch it on, the extension stores each page load on your device (`chrome.storage.local`): the site's domain and origin (no page path or query) and the request details listed above, with a timestamp. This is a browsing history kept only on your device. At most 300 page loads are kept. Switching the log off deletes it, and "Delete log" deletes it at any time. The extension also stores your chosen collection mode on your device.
+The activity log is off by default. If you switch it on, the extension stores each page load on your device (`chrome.storage.local`): the site's domain and origin (no page path or query) and the request details listed above, with a timestamp. This is a browsing history kept only on your device. You choose how long each page load is kept: 1, 7 (default) or 30 days. Older loads are deleted automatically, and at most 300 are kept. Switching the log off deletes it, and "Delete log" deletes it at any time.
+
+## What Is Stored and How to See It
+
+The extension has no server and sends nothing. The popup section "Stored on this device" lists every value the extension keeps, read live from the browser's storage, with its purpose and lifetime, shows the raw stored data, and has a "Delete everything" button. Besides the optional activity log, the extension stores your observation mode, the popup language, and the on/off state of optional features you switched on (and their before/after snapshots, if you use them).
 
 ## No Sale or Sharing of Data
 

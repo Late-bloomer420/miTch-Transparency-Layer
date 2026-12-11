@@ -31,6 +31,7 @@ if (typeof document !== "undefined" && typeof document.addEventListener === "fun
     initLocaleAndModeControls();
     bindExportButtons();
     bindActivityLogControls();
+    bindStoredDataControls();
     bindProofBridgeButtons();
     bindComparisonControls();
     init();
@@ -165,6 +166,14 @@ function applyStaticTranslations(locale = currentLocale) {
     ["activityOptInLabel", "activityOptInLabel"],
     ["exportActivityLogBtn", "exportActivityLogBtn"],
     ["clearActivityLogBtn", "clearActivityLogBtn"],
+    ["activityRetentionLabel", "activityRetentionLabel"],
+    ["retention1Opt", "retention1Opt"],
+    ["retention7Opt", "retention7Opt"],
+    ["retention30Opt", "retention30Opt"],
+    ["stored-title", "storedTitle"],
+    ["storedGuardrail", "storedGuardrail"],
+    ["storedRawToggle", "storedRawToggle"],
+    ["clearAllStoredBtn", "clearAllStoredBtn"],
     ["thirdPartyGuardrail", "thirdPartyGuardrail"],
     ["fingerprint-title", "fingerprintTitle"],
     ["fingerprintGuardrail", "fingerprintGuardrail"],
@@ -909,7 +918,7 @@ function renderReceipt(receipt) {
   renderVisibilityLayer(receipt.visibility);
   renderThirdPartyDomains(receipt.network);
   renderRequestEndpoints();
-  renderActivityLog();
+  renderActivityLog().then(renderStoredData);
 
   renderSignals(
     "fingerprintList",
@@ -1397,6 +1406,7 @@ async function renderActivityLog() {
     toggle.disabled = false;
     toggle.checked = Boolean(res.enabled);
   }
+  renderRetentionStatus(res.status);
   if (!res.enabled) {
     fillList("activityLoadList", [de ? "Aus. Es wird nichts festgehalten." : "Off. Nothing is recorded."], "not-observed", "○");
     diffEl.replaceChildren();
@@ -1450,6 +1460,113 @@ async function renderActivityLog() {
   fillList("activityDiffList", lines, "observed", "Δ");
 }
 
+function renderRetentionStatus(status) {
+  const el = $("activityRetentionStatus");
+  const select = $("activityRetentionSelect");
+  const de = currentLocale === "de";
+  if (select && status && status.retentionDays) select.value = String(status.retentionDays);
+  if (!el) return;
+  if (!status || !status.enabled) {
+    el.textContent = de
+      ? "Aus: nichts wird festgehalten. Beim Einschalten gilt der gewählte Zeitraum."
+      : "Off: nothing is recorded. When you switch it on, the chosen period applies.";
+    return;
+  }
+  const days = status.retentionDays;
+  const base = de
+    ? `${status.count} Aufrufe gespeichert. Jeder wird ${days === 1 ? "nach 1 Tag" : `nach ${days} Tagen`} automatisch gelöscht.`
+    : `${status.count} loads stored. Each is deleted automatically after ${days === 1 ? "1 day" : `${days} days`}.`;
+  const next = status.nextDeletionAt
+    ? de
+      ? ` Nächste automatische Löschung: ${formatTimestamp(status.nextDeletionAt)}.`
+      : ` Next automatic deletion: ${formatTimestamp(status.nextDeletionAt)}.`
+    : "";
+  el.textContent = base + next;
+}
+
+function readPopupStorage() {
+  const out = {};
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      out[key] = window.localStorage.getItem(key);
+    }
+  } catch {
+    // ignore
+  }
+  return out;
+}
+
+async function renderStoredData() {
+  const listEl = $("storedList");
+  const rawEl = $("storedRawView");
+  const inv = globalThis.MitchStorageInventory;
+  if (!listEl || !inv) return;
+  const de = currentLocale === "de";
+  const res = await sendToBackground({ type: "MITCH_STORAGE_DUMP" });
+  const extensionStored = res && res.available ? res.stored || {} : {};
+  const popupStored = readPopupStorage();
+  const rows = [...inv.describeStored(extensionStored, "extension"), ...inv.describeStored(popupStored, "popup")];
+
+  if (rows.length === 0) {
+    fillList("storedList", [de ? "Nichts gespeichert." : "Nothing stored."], "not-observed", "○");
+  } else {
+    listEl.replaceChildren(
+      ...rows.map((r) => {
+        const li = document.createElement("li");
+        li.className = r.documented ? "observed" : "unavailable stored-undocumented";
+        const where = r.area === "extension" ? (de ? "Erweiterungsspeicher" : "extension storage") : de ? "Popup-Speicher" : "popup storage";
+        const size = r.bytes < 1024 ? `${r.bytes} B` : `${(r.bytes / 1024).toFixed(1)} KB`;
+        if (!r.documented) {
+          li.textContent = de
+            ? `⚠ ${r.key} (${where}, ${size}): NICHT dokumentiert. Bitte als Fehler melden.`
+            : `⚠ ${r.key} (${where}, ${size}): NOT documented. Please report this as a bug.`;
+          return li;
+        }
+        const e = r.entry;
+        const loads = r.loadCount !== null ? (de ? ` · ${r.loadCount} Aufrufe` : ` · ${r.loadCount} loads`) : "";
+        li.textContent = `● ${de ? e.purpose.de : e.purpose.en} (${size}${loads}): ${de ? e.contains.de : e.contains.en}. ${de ? e.lifetime.de : e.lifetime.en}.`;
+        return li;
+      })
+    );
+  }
+  if (rawEl) {
+    const raw = JSON.stringify({ extensionStorage: extensionStored, popupStorage: popupStored }, null, 2);
+    const LIMIT = 50000;
+    rawEl.textContent =
+      raw.length > LIMIT
+        ? raw.slice(0, LIMIT) + (de ? "\n… gekürzt. Vollständig über „Chronik kopieren (JSON)“." : "\n… truncated. Full log via “Copy log (JSON)”.")
+        : raw;
+  }
+}
+
+function bindStoredDataControls() {
+  const btn = $("clearAllStoredBtn");
+  if (!btn) return;
+  btn.addEventListener("click", async () => {
+    const de = currentLocale === "de";
+    await sendToBackground({ type: "MITCH_STORAGE_CLEAR_ALL" });
+    try {
+      window.localStorage.clear();
+    } catch {
+      // ignore
+    }
+    baselineComparisonSnapshot = null;
+    for (const id of ["enableTimelineToggle", "enableActivityLogToggle", "enableWalletDeepLinkToggle"]) {
+      const el = $(id);
+      if (el) el.checked = false;
+    }
+    const diffList = $("comparisonDiffList");
+    if (diffList) diffList.replaceChildren();
+    const el = $("storedStatus");
+    if (el) {
+      el.textContent = de ? "Alles gelöscht ✓ (nur Ihre Moduswahl bleibt)" : "Everything deleted ✓ (only your mode choice is kept)";
+    }
+    await renderActivityLog();
+    await renderStoredData();
+  });
+}
+
 function setActivityStatus(text) {
   const el = $("activityStatus");
   if (!el) return;
@@ -1465,14 +1582,32 @@ function bindActivityLogControls() {
   const clearBtn = $("clearActivityLogBtn");
   if (toggle) {
     toggle.addEventListener("change", async () => {
-      const res = await sendToBackground({ type: "MITCH_ACTIVITY_LOG_SET_ENABLED", enabled: Boolean(toggle.checked) });
+      const retentionSelect = $("activityRetentionSelect");
+      const res = await sendToBackground({
+        type: "MITCH_ACTIVITY_LOG_SET_ENABLED",
+        enabled: Boolean(toggle.checked),
+        retentionDays: retentionSelect ? Number(retentionSelect.value) : undefined
+      });
       const de = currentLocale === "de";
       if (res && res.enabled) {
         setActivityStatus(de ? "Chronik an ✓" : "Log on ✓");
       } else {
         setActivityStatus(de ? "Chronik aus, alles gelöscht ✓" : "Log off, everything deleted ✓");
       }
-      renderActivityLog();
+      await renderActivityLog();
+      renderStoredData();
+    });
+  }
+  const retentionSelect = $("activityRetentionSelect");
+  if (retentionSelect) {
+    retentionSelect.addEventListener("change", async () => {
+      const res = await sendToBackground({ type: "MITCH_ACTIVITY_LOG_SET_RETENTION", retentionDays: Number(retentionSelect.value) });
+      const de = currentLocale === "de";
+      if (res && res.removed > 0) {
+        setActivityStatus(de ? `${res.removed} ältere Aufrufe gelöscht ✓` : `${res.removed} older loads deleted ✓`);
+      }
+      await renderActivityLog();
+      renderStoredData();
     });
   }
   if (exportBtn) {
@@ -1492,7 +1627,8 @@ function bindActivityLogControls() {
     clearBtn.addEventListener("click", async () => {
       await sendToBackground({ type: "MITCH_ACTIVITY_LOG_CLEAR" });
       setActivityStatus(currentLocale === "de" ? "Chronik gelöscht ✓" : "Log deleted ✓");
-      renderActivityLog();
+      await renderActivityLog();
+      renderStoredData();
     });
   }
 }

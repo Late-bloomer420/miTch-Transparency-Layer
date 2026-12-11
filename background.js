@@ -37,6 +37,8 @@ if (storageArea) {
         collectionMode = got[MODE_STORAGE_KEY] === "on-demand" ? "on-demand" : "continuous";
       }
       activityLogEnabled = requestEvidence ? got[requestEvidence.LOG_ENABLED_KEY] === true : false;
+      // Expired page loads are deleted at every service-worker start.
+      if (activityLogEnabled && activityLog) activityLog.purgeExpired().catch(() => {});
     })
     .catch(() => {
       if (collectionMode === "loading") collectionMode = "on-demand";
@@ -97,17 +99,48 @@ if (typeof chrome !== "undefined" && chrome.webRequest && chrome.tabs && chrome.
     }
 
     if (message.type === "MITCH_ACTIVITY_LOG_STATUS") {
+      respondAsync(sendResponse, async () =>
+        activityLog ? { available: true, ...(await activityLog.status()) } : { available: false, enabled: false }
+      );
+      return true;
+    }
+
+    if (message.type === "MITCH_ACTIVITY_LOG_SET_RETENTION") {
+      respondAsync(sendResponse, async () =>
+        activityLog ? { available: true, ...(await activityLog.setRetentionDays(message.retentionDays)) } : { available: false }
+      );
+      return true;
+    }
+
+    if (message.type === "MITCH_STORAGE_DUMP") {
       respondAsync(sendResponse, async () => ({
-        available: Boolean(activityLog),
-        enabled: activityLog ? await activityLog.isEnabled() : false
+        available: Boolean(storageArea),
+        stored: storageArea ? await storageArea.get(null) : {}
       }));
+      return true;
+    }
+
+    if (message.type === "MITCH_STORAGE_CLEAR_ALL") {
+      respondAsync(sendResponse, async () => {
+        if (!storageArea) return { cleared: false };
+        for (const timer of persistTimers.values()) clearTimeout(timer);
+        persistTimers.clear();
+        activityLogEnabled = false;
+        await storageArea.clear();
+        // The mode is a setting, not collected data; it is written back so a
+        // restart keeps honouring the user's choice.
+        if (collectionMode === "continuous" || collectionMode === "on-demand") {
+          await storageArea.set({ [MODE_STORAGE_KEY]: collectionMode });
+        }
+        return { cleared: true, keptKeys: [MODE_STORAGE_KEY] };
+      });
       return true;
     }
 
     if (message.type === "MITCH_ACTIVITY_LOG_SET_ENABLED") {
       respondAsync(sendResponse, async () => {
         if (!activityLog) return { available: false, enabled: false };
-        activityLogEnabled = await activityLog.setEnabled(Boolean(message.enabled));
+        activityLogEnabled = await activityLog.setEnabled(Boolean(message.enabled), message.retentionDays);
         if (activityLogEnabled) {
           for (const tabId of tabRequests.keys()) schedulePersist(tabId, 0);
         }
@@ -125,7 +158,8 @@ if (typeof chrome !== "undefined" && chrome.webRequest && chrome.tabs && chrome.
         const enabled = await activityLog.isEnabled();
         const loads = siteKey ? await activityLog.getLoads({ siteKey, limit: 20 }) : [];
         const comparison = loads.length > 1 ? requestEvidence.compareLoads(loads[1], loads[0]) : null;
-        return { available: true, enabled, siteKey, loads, comparison };
+        const status = await activityLog.status();
+        return { available: true, enabled, siteKey, loads, comparison, status };
       });
       return true;
     }
@@ -341,7 +375,8 @@ function schedulePersist(tabId, delayMs) {
 async function persistTabLoad(tabId) {
   const entry = tabRequests.get(tabId);
   if (!activityLogEnabled || !activityLog || !entry || !entry.load || !requestEvidence) return;
-  if (entry.load.thirdPartyRequestCount === 0 && entry.load.unattributedRequestCount === 0) return;
+  // Only loads with at least one third-party request are worth keeping.
+  if (entry.load.thirdPartyRequestCount === 0) return;
   try {
     await activityLog.upsertLoad(requestEvidence.serializePageLoad(entry.load));
   } catch {

@@ -24,6 +24,10 @@
   const MAX_LOGGED_LOADS = 300;
   const LOG_KEY = "mitch_activity_log_v1";
   const LOG_ENABLED_KEY = "mitch_activity_log_enabled";
+  const RETENTION_KEY = "mitch_activity_log_retention_days";
+  const RETENTION_CHOICES = Object.freeze([1, 7, 30]);
+  const DEFAULT_RETENTION_DAYS = 7;
+  const DAY_MS = 24 * 60 * 60 * 1000;
   const PARAM_NAME_PATTERN = /^[A-Za-z0-9_.\-[\]]+$/;
 
   const RESOURCE_TYPES = Object.freeze({
@@ -324,7 +328,13 @@
    * Opt-in, on-device activity log. `area` is a chrome.storage.local-like
    * object with promise-returning get/set/remove.
    */
-  function createActivityLog(area) {
+  function normalizeRetention(days) {
+    const n = Number(days);
+    return RETENTION_CHOICES.includes(n) ? n : DEFAULT_RETENTION_DAYS;
+  }
+
+  function createActivityLog(area, options = {}) {
+    const now = typeof options.now === "function" ? options.now : () => Date.now();
     let queue = Promise.resolve();
     const serial = (fn) => {
       const run = queue.then(fn, fn);
@@ -343,20 +353,72 @@
       return value && Array.isArray(value.loads) ? value.loads : [];
     }
 
-    function setEnabled(enabled) {
+    async function getRetentionDays() {
+      const got = await area.get(RETENTION_KEY);
+      return normalizeRetention(got[RETENTION_KEY]);
+    }
+
+    async function writeLoads(loads) {
+      if (loads.length === 0) {
+        await area.remove(LOG_KEY);
+        return;
+      }
+      await area.set({ [LOG_KEY]: { schema: "askmi.transparency.activity-log.v1", loads } });
+    }
+
+    /** Deletes every load older than the retention period. Runs inside the queue. */
+    async function purgeExpiredUnlocked() {
+      const days = await getRetentionDays();
+      const cutoff = now() - days * DAY_MS;
+      const loads = await readLoads();
+      const kept = loads.filter((l) => Number(l.startedAt) >= cutoff);
+      if (kept.length !== loads.length) await writeLoads(kept);
+      return { removed: loads.length - kept.length, retentionDays: days };
+    }
+
+    function purgeExpired() {
+      return serial(purgeExpiredUnlocked);
+    }
+
+    function setEnabled(enabled, retentionDays) {
       return serial(async () => {
         if (enabled) {
-          await area.set({ [LOG_ENABLED_KEY]: true });
+          await area.set({ [LOG_ENABLED_KEY]: true, [RETENTION_KEY]: normalizeRetention(retentionDays) });
           return true;
         }
-        await area.remove([LOG_ENABLED_KEY, LOG_KEY]);
+        await area.remove([LOG_ENABLED_KEY, LOG_KEY, RETENTION_KEY]);
         return false;
       });
+    }
+
+    function setRetentionDays(days) {
+      return serial(async () => {
+        if (!(await isEnabled())) return { retentionDays: normalizeRetention(days), removed: 0 };
+        await area.set({ [RETENTION_KEY]: normalizeRetention(days) });
+        return purgeExpiredUnlocked();
+      });
+    }
+
+    async function status() {
+      const enabled = await isEnabled();
+      if (!enabled) return { enabled: false, retentionDays: null, count: 0, oldestAt: null, nextDeletionAt: null };
+      await purgeExpired();
+      const retentionDays = await getRetentionDays();
+      const loads = await readLoads();
+      const oldestAt = loads.length ? Math.min(...loads.map((l) => Number(l.startedAt))) : null;
+      return {
+        enabled: true,
+        retentionDays,
+        count: loads.length,
+        oldestAt,
+        nextDeletionAt: oldestAt === null ? null : oldestAt + retentionDays * DAY_MS
+      };
     }
 
     function upsertLoad(record) {
       return serial(async () => {
         if (!record || !(await isEnabled())) return { stored: false, reason: "opt-in-disabled" };
+        await purgeExpiredUnlocked();
         const loads = (await readLoads()).filter((l) => l.loadId !== record.loadId);
         loads.push(record);
         loads.sort((a, b) => b.startedAt - a.startedAt);
@@ -367,6 +429,7 @@
 
     async function getLoads({ siteKey, limit } = {}) {
       if (!(await isEnabled())) return [];
+      await purgeExpired();
       const loads = (await readLoads()).filter((l) => !siteKey || l.siteKey === siteKey);
       return Number.isInteger(limit) && limit > 0 ? loads.slice(0, limit) : loads;
     }
@@ -384,6 +447,7 @@
           schema: "askmi.transparency.activity-log.v1",
           exportedAt: new Date().toISOString(),
           enabled: await isEnabled(),
+          retentionDays: await getRetentionDays(),
           valuesInspected: false,
           pageUrlsIncluded: false,
           note: "Third-party request metadata only: host, type, method, masked path, parameter names (no values), status, timing.",
@@ -394,7 +458,18 @@
       );
     }
 
-    return { isEnabled, setEnabled, upsertLoad, getLoads, clear, exportJson };
+    return {
+      isEnabled,
+      setEnabled,
+      getRetentionDays,
+      setRetentionDays,
+      purgeExpired,
+      status,
+      upsertLoad,
+      getLoads,
+      clear,
+      exportJson
+    };
   }
 
   return Object.freeze({
@@ -404,6 +479,9 @@
     MAX_LOGGED_LOADS,
     LOG_KEY,
     LOG_ENABLED_KEY,
+    RETENTION_KEY,
+    RETENTION_CHOICES,
+    DEFAULT_RETENTION_DAYS,
     maskPath,
     describeRequest,
     endpointKey,

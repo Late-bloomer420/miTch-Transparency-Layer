@@ -67,6 +67,15 @@
       activityOptInLabel: "Record every page load locally (opt-in)",
       exportActivityLogBtn: "Copy log (JSON)",
       clearActivityLogBtn: "Delete log",
+      activityRetentionLabel: "Keep page loads for",
+      retention1Opt: "1 day",
+      retention7Opt: "7 days",
+      retention30Opt: "30 days",
+      storedTitle: "Stored on this device",
+      storedGuardrail:
+        "Everything this extension keeps, read live from the browser's storage. Nothing is sent anywhere; there is no server. A key not on the documented list would be marked as undocumented.",
+      storedRawToggle: "Show the raw stored data",
+      clearAllStoredBtn: "Delete everything",
       thirdPartyTitle: "Third-Party Network Activity",
       thirdPartyGuardrail:
         "Separates unique contacted domains, observed request counts, and local tracker-rule matches. Network contact ≠ verified payload or data sale.",
@@ -155,6 +164,15 @@
       activityOptInLabel: "Jeden Seitenaufruf lokal festhalten (Opt-in)",
       exportActivityLogBtn: "Chronik kopieren (JSON)",
       clearActivityLogBtn: "Chronik löschen",
+      activityRetentionLabel: "Seitenaufrufe behalten für",
+      retention1Opt: "1 Tag",
+      retention7Opt: "7 Tage",
+      retention30Opt: "30 Tage",
+      storedTitle: "Auf diesem Gerät gespeichert",
+      storedGuardrail:
+        "Alles, was diese Erweiterung aufbewahrt, live aus dem Browserspeicher gelesen. Nichts wird irgendwohin gesendet; es gibt keinen Server. Ein Schlüssel, der nicht in der dokumentierten Liste steht, würde als undokumentiert markiert.",
+      storedRawToggle: "Gespeicherte Rohdaten anzeigen",
+      clearAllStoredBtn: "Alles löschen",
       thirdPartyTitle: "Drittanbieter-Netzwerkaktivität",
       thirdPartyGuardrail:
         "Trennt kontaktierte Domains, beobachtete Anfragezahlen und lokale Tracker-Regeltreffer. Netzwerkkontakt ≠ verifizierter Inhalt oder Datenverkauf.",

@@ -152,7 +152,7 @@ function memoryArea() {
 
 test("activity log stores nothing until enabled and deletes everything when disabled", async () => {
   const area = memoryArea();
-  const log = RE.createActivityLog(area);
+  const log = RE.createActivityLog(area, { now: () => T0 + 1000 });
   const load = RE.createPageLoad({ loadId: "x", startedAt: T0, siteKey: "shop.example", origin: "https://shop.example" });
   RE.addToPageLoad(load, RE.describeRequest(details(), {}));
 
@@ -174,7 +174,7 @@ test("activity log stores nothing until enabled and deletes everything when disa
 
 test("activity log keeps each load separately, newest first, bounded", async () => {
   const area = memoryArea();
-  const log = RE.createActivityLog(area);
+  const log = RE.createActivityLog(area, { now: () => T0 + 1000 });
   await log.setEnabled(true);
   for (let i = 0; i < RE.MAX_LOGGED_LOADS + 3; i += 1) {
     const l = RE.createPageLoad({ loadId: `l${i}`, startedAt: T0 + i, siteKey: i % 2 ? "a.example" : "b.example" });
@@ -242,4 +242,64 @@ test("pageIdentity keeps only site and origin of the visited page", () => {
     origin: "https://www.shop.example"
   });
   assert.deepEqual(pageIdentity({ pageUrl: "chrome://settings" }), { siteKey: "unknown", origin: null });
+});
+
+test("activity log deletes loads older than the chosen retention, at write, read and on demand", async () => {
+  const area = memoryArea();
+  let clock = T0;
+  const DAY = 24 * 60 * 60 * 1000;
+  const log = RE.createActivityLog(area, { now: () => clock });
+  await log.setEnabled(true, 1);
+  assert.equal(await log.getRetentionDays(), 1);
+
+  await log.upsertLoad(RE.serializePageLoad(RE.createPageLoad({ loadId: "old", startedAt: T0, siteKey: "a.example" })));
+  clock = T0 + DAY / 2;
+  await log.upsertLoad(RE.serializePageLoad(RE.createPageLoad({ loadId: "mid", startedAt: clock, siteKey: "a.example" })));
+  let st = await log.status();
+  assert.equal(st.count, 2);
+  assert.equal(st.nextDeletionAt, T0 + DAY);
+
+  clock = T0 + DAY + 1;
+  assert.deepEqual((await log.getLoads({})).map((l) => l.loadId), ["mid"], "expired load is gone on read");
+  assert.ok(!JSON.stringify(area.data).includes('"old"'), "and removed from storage, not just hidden");
+
+  clock = T0 + 2 * DAY;
+  await log.upsertLoad(RE.serializePageLoad(RE.createPageLoad({ loadId: "new", startedAt: clock, siteKey: "a.example" })));
+  assert.deepEqual((await log.getLoads({})).map((l) => l.loadId), ["new"]);
+
+  await log.setRetentionDays(30);
+  assert.equal(await log.getRetentionDays(), 30);
+  await log.setRetentionDays(999);
+  assert.equal(await log.getRetentionDays(), RE.DEFAULT_RETENTION_DAYS, "unknown choices fall back to the default");
+
+  clock = T0 + 40 * DAY;
+  const purged = await log.purgeExpired();
+  assert.equal(purged.removed, 1, "with the 7-day default, a 38-day-old load is deleted");
+  st = await log.status();
+  assert.equal(st.count, 0);
+  assert.ok(!(RE.LOG_KEY in area.data), "an empty log leaves no key behind");
+
+  await log.setEnabled(false);
+  assert.deepEqual(area.data, {}, "switching off removes the log, the flag and the retention");
+});
+
+test("every storage key used in the code is documented in the storage inventory", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const { STORAGE_INVENTORY, describeStored } = require("../storage-inventory.js");
+  const documented = new Set(STORAGE_INVENTORY.map((e) => e.key));
+  const files = readdirSync(new URL("..", import.meta.url)).filter((f) => f.endsWith(".js"));
+  const used = new Set();
+  for (const f of files) {
+    const src = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+    for (const m of src.matchAll(/["'`](mitch_[a-z0-9_]+)["'`]/g)) used.add(m[1]);
+  }
+  assert.ok(used.size >= 8);
+  for (const key of used) assert.ok(documented.has(key), `undocumented storage key in code: ${key}`);
+  for (const e of STORAGE_INVENTORY) {
+    assert.ok(e.purpose.de && e.purpose.en && e.contains.de && e.contains.en && e.lifetime.de && e.lifetime.en, e.key);
+  }
+  const rows = describeStored({ mitch_collection_mode: "on-demand", sneaky_key: "x" }, "extension");
+  assert.equal(rows[0].key, "sneaky_key");
+  assert.equal(rows[0].documented, false, "unknown keys are shown first and flagged");
+  assert.equal(rows[1].documented, true);
 });

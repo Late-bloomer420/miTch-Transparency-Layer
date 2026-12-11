@@ -43,6 +43,10 @@ await ui.evaluate(async () => { currentLocale = "de"; applyStaticTranslations("d
 await ui.waitForTimeout(300);
 await (await ui.$("#requestDetailBox")).screenshot({ path: outDir + "/endpoints-de.png" });
 await (await ui.$("section[aria-labelledby=activity-title]")).screenshot({ path: outDir + "/activity-de.png" });
+await ui.evaluate(async () => { await renderStoredData(); document.querySelector("section[aria-labelledby=stored-title] details").open = true; });
+await ui.waitForTimeout(300);
+await (await ui.$("section[aria-labelledby=stored-title]")).screenshot({ path: outDir + "/stored-de.png" });
+out.storedRows = await ui.evaluate(() => Array.from(document.querySelectorAll("#storedList li")).map((li) => li.textContent));
 // mode persistence
 out.setOnDemand = await ui.evaluate(() => chrome.runtime.sendMessage({ type: "MITCH_SET_COLLECTION_MODE", collectionMode: "on-demand" }));
 out.modeStored = await sw.evaluate(() => chrome.storage.local.get("mitch_collection_mode"));
@@ -51,6 +55,9 @@ out.onDemandTab = await ui.evaluate((t) => chrome.runtime.sendMessage({ type: "M
 // disable log -> everything deleted
 out.disable = await ui.evaluate(() => chrome.runtime.sendMessage({ type: "MITCH_ACTIVITY_LOG_SET_ENABLED", enabled: false }));
 out.storageAfterDisable = await sw.evaluate(() => chrome.storage.local.get(null));
+out.reenable = await ui.evaluate(() => chrome.runtime.sendMessage({ type: "MITCH_ACTIVITY_LOG_SET_ENABLED", enabled: true, retentionDays: 1 }));
+out.clearAll = await ui.evaluate(() => chrome.runtime.sendMessage({ type: "MITCH_STORAGE_CLEAR_ALL" }));
+out.storageAfterClearAll = await sw.evaluate(() => chrome.storage.local.get(null));
 out.consoleErrors = errs;
 await ctx.close();
 const leaks = ["secretvalue", "12345", "48213377", "777", "topsecret", "jane", "PageView", "second", "999"].filter((v) => out.storageDump.includes(v));
@@ -64,6 +71,9 @@ const checks = {
   modePersisted: out.modeStored.mitch_collection_mode === "on-demand",
   nothingRecordedOnDemand: out.onDemandTab.endpoints.length === 0,
   logDeletedOnDisable: !("mitch_activity_log_v1" in out.storageAfterDisable),
+  retentionDefaultSevenDays: out.site.status && out.site.status.retentionDays === 7 && out.site.status.count === 2,
+  storedSectionListsLog: out.storedRows.some((t) => t.includes("2 Aufrufe")) && !out.storedRows.some((t) => t.includes("⚠")),
+  clearAllKeepsOnlyMode: JSON.stringify(Object.keys(out.storageAfterClearAll)) === JSON.stringify(["mitch_collection_mode"]),
   noPopupErrors: out.consoleErrors.length === 0
 };
 fs.writeFileSync(path.join(outDir, "result.json"), JSON.stringify({ checks, leaks, ...out }, null, 1));

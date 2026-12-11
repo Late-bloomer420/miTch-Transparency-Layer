@@ -3,22 +3,22 @@
   "packageName": "mitch-transparency-layer",
   "status": "experimental-local-only",
   "manifestVersion": "0.3.0",
-  "sourceRevision": "v0.3.0+tree.1e2a6b41af85",
-  "sourceTreeSha256": "1e2a6b41af85d24a2762b73bc74ae77b9dd16d9d7aa15ced0a832123329df9eb",
+  "sourceRevision": "v0.3.0+tree.0687af3968a4",
+  "sourceTreeSha256": "0687af3968a4b04eb45dfde56bebee0d31bbc261e4db211635be5de27f686869",
   "ruleSetVersion": "visibility-rules-v1",
   "scoringRuleVersion": "surface-score-v1",
   "privacyPolicy": {
     "markdownPath": "PRIVACY_POLICY.md",
-    "markdownSha256": "0cf679205f1040104249809bd701ad2a5265b6492458edf7b01df6f9d11c27a7",
+    "markdownSha256": "2fcad9723cbe72d7e57d1df6a595264a752009febc58c566c0312c0dd306b426",
     "docsHtmlPath": "docs/index.html",
-    "docsHtmlSha256": "b4a7c70affa63270294bc50ae63e111bde2f6fe20885c3e4af1d41e3b12558ae",
+    "docsHtmlSha256": "db244b55809d0988354130f06c0a1973a917f740d5f63e68d42a5e5cee587dc5",
     "parityVerified": true
   },
   "archive": {
     "path": "release/mitch-transparency-layer-v0.3.0.zip",
     "format": "pkzip-store-deterministic",
-    "bytes": 336501,
-    "sha256": "607df054d3316c81193066428cb20940014c42671d0e3a52ce57081c35b0d803"
+    "bytes": 354656,
+    "sha256": "67db2dbbe9daf195bd132f77a4617cf67b16ee0bfd8c5b8d241dba5d034990c2"
   },
   "commands": {
     "test": "node --test test/*.test.mjs",
@@ -27,18 +27,18 @@
   "packagedFiles": [
     {
       "path": "PRIVACY_POLICY.md",
-      "bytes": 2626,
-      "sha256": "0cf679205f1040104249809bd701ad2a5265b6492458edf7b01df6f9d11c27a7"
+      "bytes": 3169,
+      "sha256": "2fcad9723cbe72d7e57d1df6a595264a752009febc58c566c0312c0dd306b426"
     },
     {
       "path": "background.js",
-      "bytes": 16898,
-      "sha256": "cb3a3e93ba41c5a110b36031ce7b9b5d75dfe9b9eb186eccbd9a00d329f7f271"
+      "bytes": 18402,
+      "sha256": "1976e605f636a7cd97b90411956b1582be980b7212d7a0b812c48bc7c1f535db"
     },
     {
       "path": "build-meta.js",
       "bytes": 619,
-      "sha256": "68207121773e04a6372a8a183f5c6521786283ea6338cca2708d4dc52b6e727d"
+      "sha256": "7dca78191ac7167b32580254268f7859e934418dd3c18d3f9e4836708cb63de7"
     },
     {
       "path": "comparison-store.js",
@@ -57,8 +57,8 @@
     },
     {
       "path": "i18n.js",
-      "bytes": 35988,
-      "sha256": "6305353cab3cdd5222818d023eec6d9703f05bf0adee7465492e1722aee11081"
+      "bytes": 37067,
+      "sha256": "da31dc3b91f9e1033e9951c680ecdf4f913f0f60423e5002db783f24bbc7965e"
     },
     {
       "path": "icons/icon-128.png",
@@ -92,18 +92,18 @@
     },
     {
       "path": "popup.css",
-      "bytes": 11615,
-      "sha256": "b8b2376e9a52d293c5b01ffedb0f9e3a3d5d24cc8142a7396bcda9cf39bc475c"
+      "bytes": 11848,
+      "sha256": "eb32625f47dfda55412ee12cc3f0884638ed6c0e8838a3640132bfa093db9018"
     },
     {
       "path": "popup.html",
-      "bytes": 14890,
-      "sha256": "7006c423bd71b4050b07a666ad72b08d28b63af5e8da00a3b091430f3d7dbfca"
+      "bytes": 16414,
+      "sha256": "facd25dfb84c10a5d5697fb608d5579583b31022717f8e74ce95ec7b52f0cc6f"
     },
     {
       "path": "popup.js",
-      "bytes": 62660,
-      "sha256": "91d446531ec69c0c4fd90a2e28961e8fb63753d47706991b90ae2ba057ea3c0a"
+      "bytes": 68229,
+      "sha256": "a30b9c4ee62cdf6042dd144503326c8eb4862ef58416840a6e86566c89c406de"
     },
     {
       "path": "proof-bridge.js",
@@ -112,13 +112,18 @@
     },
     {
       "path": "request-evidence.js",
-      "bytes": 15936,
-      "sha256": "abb6c47b0ff51e9b36896890d4b2d252fe0f2542bf397e6b7a5d89c55ee1b581"
+      "bytes": 18604,
+      "sha256": "5dcb0b943cacb12a184f5d903508111ec90eb96f1f83b004f6c30c148ef20bc8"
     },
     {
       "path": "standards-mapping.js",
       "bytes": 19325,
       "sha256": "755e1dc722658d892e7d21b369b76b78c24daa77617165e585a5d43403d10039"
+    },
+    {
+      "path": "storage-inventory.js",
+      "bytes": 4919,
+      "sha256": "ebf3434d0cb8e5349cc05b6a2e0de1b3cd06180640c23887d115ce6d5581263f"
     },
     {
       "path": "surface-receipt.js",
