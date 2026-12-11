@@ -4,7 +4,7 @@
  * Standards, Vocabulary & Blind Provider / Convener Alignment for miTch Transparency Layer:
  *   1. Blind Provider & Convener ("Convener statt Autoritaet"):
  *      - Structurally blind to user content (never reads form values, cookie values, or storage contents).
- *      - Zero network egress (connect-src 'none'), zero central database, zero economic self-interest in user data.
+ *      - No network egress: extension pages enforce CSP connect-src 'none'; content scripts contain no network calls (test-checked); zero central database, zero economic self-interest in user data.
  *      - Performs rule-based boundary checks (Digital Rights Charter Art. 9 AQDR) without inspecting personal data.
  *   2. W3C Data Privacy Vocabulary (DPV v2.0) — honestly labelled as a W3C Community Group Report
  *      (w3c-community-group-report, normativeW3cStandard: false).

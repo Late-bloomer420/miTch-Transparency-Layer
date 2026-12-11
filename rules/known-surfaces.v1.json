@@ -6,7 +6,7 @@
     "rulepackStructureAndTrackerRules": "Apache-2.0",
     "curatedTosdrDeclarations": "CC BY-SA 3.0 (Terms of Service; Didn't Read — https://tosdr.org)"
   },
-  "blindConvenerNote": "Evaluated strictly offline on the user's device (connect-src 'none'). No domain lookups or browsing telemetry are ever transmitted.",
+  "blindConvenerNote": "Evaluated strictly offline on the user's device. The extension makes no network requests: extension pages enforce CSP connect-src 'none', and content scripts contain no network calls (test-checked). No domain lookups or browsing telemetry are transmitted.",
   "trackerCategories": [
     {
       "classification": "Analytics Tracker",

@@ -3,8 +3,8 @@
   "packageName": "mitch-transparency-layer",
   "status": "experimental-local-only",
   "manifestVersion": "0.3.0",
-  "sourceRevision": "v0.3.0+tree.1f64628e8506",
-  "sourceTreeSha256": "1f64628e850627db4500f8a78fe1dd3916e7b930c33450973fef030cc09ad4d0",
+  "sourceRevision": "v0.3.0+tree.eaef60c8eb09",
+  "sourceTreeSha256": "eaef60c8eb092ac26ae365af80bf384ba50437d5bed31723d2fb9ce6ec80dfc9",
   "ruleSetVersion": "visibility-rules-v1",
   "scoringRuleVersion": "surface-score-v1",
   "privacyPolicy": {
@@ -17,8 +17,8 @@
   "archive": {
     "path": "release/mitch-transparency-layer-v0.3.0.zip",
     "format": "pkzip-store-deterministic",
-    "bytes": 294333,
-    "sha256": "ac893e3a9bf5b035bd05b614110502999db766b7d32a89f7f4619994d79af0a5"
+    "bytes": 294844,
+    "sha256": "0435b4bdaf3b67dde312cb210603368dc40c0619254e3930874a1ac533332dcf"
   },
   "commands": {
     "test": "node --test test/*.test.mjs",
@@ -38,7 +38,7 @@
     {
       "path": "build-meta.js",
       "bytes": 619,
-      "sha256": "44a956535d0930799e3119639cf0d4c9c5ff2d6280383410b70ab6a50327bb64"
+      "sha256": "80d09eb80f68dfa51686c675fbbe13d73de644e2dd20d39f6becc1c9997fc1c2"
     },
     {
       "path": "comparison-store.js",
@@ -57,8 +57,8 @@
     },
     {
       "path": "i18n.js",
-      "bytes": 33358,
-      "sha256": "b477cef03826e802d8029672c9addfce83c985f05e9307e290018e05d1397373"
+      "bytes": 33478,
+      "sha256": "fe967bc86742b45e7496a200989f36a9e54c23f66f33ec8677187c41c27069cc"
     },
     {
       "path": "icons/icon-128.png",
@@ -82,8 +82,8 @@
     },
     {
       "path": "manifest.json",
-      "bytes": 1412,
-      "sha256": "47d67a4bd9f3e69cad0acf592e1393bb2c9a0d9ec2c4997134dd898aa09982a1"
+      "bytes": 1530,
+      "sha256": "5aec49ac66dbff4467e72001ddfe2363bb54b6ee2f78eaf49feb542a0f538c98"
     },
     {
       "path": "page-observer.js",
@@ -97,13 +97,13 @@
     },
     {
       "path": "popup.html",
-      "bytes": 12824,
-      "sha256": "b7f870bb88df1171836ff05d395a03e5856dd57270525fa14616a65e6ff7f770"
+      "bytes": 12877,
+      "sha256": "6d32d472be47145b67102db2752b3cdea294f31f59c892d9214222f59d09f819"
     },
     {
       "path": "popup.js",
-      "bytes": 50148,
-      "sha256": "13d360b6d873551e722509a627647ef9a30e1d1071ff1dbbc39a2ae8297426de"
+      "bytes": 50286,
+      "sha256": "09beb461e7d6cdec18471372659c9d3ff8e8e27d5065b00c1dbe3bfb9c833efb"
     },
     {
       "path": "proof-bridge.js",
@@ -112,8 +112,8 @@
     },
     {
       "path": "standards-mapping.js",
-      "bytes": 19325,
-      "sha256": "755e1dc722658d892e7d21b369b76b78c24daa77617165e585a5d43403d10039"
+      "bytes": 19407,
+      "sha256": "b092c9dfa238ba1ac93f057337ebbab1e9213511a2237098deac868995a16ab5"
     },
     {
       "path": "surface-receipt.js",
