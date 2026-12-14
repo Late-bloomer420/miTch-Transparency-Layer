@@ -134,3 +134,25 @@ Alle drei Aufrufe enthielten getrennte synthetische Werte in `state`, `nonce` un
 3. **Protokolle:** Im eingeschränkten UTC-Fenster jeden erwarteten Eintrag einzeln dem Lauf zuordnen und das normalisierte App-Feld von der Plattform-URL, `search`, dem konkreten Pfad und Korrelationsfeldern trennen. Den erwarteten Fehlercode als Positivkontrolle der Log-Sichtbarkeit prüfen; den lokalen Marker-Detektor mit einem absichtlich vorhandenen Marker gegenprüfen. Ein fehlender oder nicht eindeutig zuordenbarer Eintrag ist kein Nachweis für Redaktion. Die Sichtbarkeit des Pfadmarkers ist ein separater Befund, den erfolgreiche Query-Redaktion nicht ausräumt.
 
 Für diesen Kontrolllauf sind weder ein erneuter API-Read-back noch Pfadmarker oder neue gespeicherte Logdetails abgenommen. Keine Änderung an Live-Worker, Wallet, Logging in Produktion oder Release-Gates.
+
+## Nach-Deploy-Abnahme in der Sandbox (14. Dezember, 16:49 UTC)
+
+**Aufbau:** Nur der eigenständige Test-Worker wurde neu ausgerollt (Cloudflare-Version `61c2dfb0` → `180af55a`, synthetische Antwortrevision `sandbox-path-v2`). Die Änderung erlaubt je Fall zusätzlich einen streng begrenzten fiktiven Pfadmarker und kennzeichnet die Fixture-Antwort mit ihrer Revision. App-Logs behalten das feste Routenmuster `/audit/:case` und kopieren keine Anfragewerte. Keine Änderungen an Live-Worker, Wallet, Produktions-Logs oder Release-Gates.
+
+### 1. Wirksame Einstellung: eigener API-Nachweis
+
+Um **16:47:40 UTC vor** und **16:49:14 UTC nach** dem Deploy bestätigte ein GET per Worker-Name und unveränderlicher Worker-ID jeweils denselben Sandbox-Worker und dieselben Einstellungen: `redact_query_string=true`, Logs an, Speicherung an, Invocation Logs aus, Traces aus. Der befristete Metadaten-Lesezugang war auf diesen Worker begrenzt und wurde nach dem zweiten Lesen im Cloudflare-Dashboard entfernt. Keine Schreibaktion mit dem Token.
+
+### 2. Funktion und gespeicherter Eintrag: getrennte Nachweise je Fall
+
+Jede HTTP-Anfrage hatte einen eigenen fiktiven Pfadmarker und eigene Werte in `state`, `nonce` und `request_uri`. HTTP-Status, JSON-Felder und Fixture-Revision wurden am Netzaufruf geprüft, die Logs unabhängig im gespeicherten UTC-Fenster **16:49–16:51**. Jeder Eintrag wurde über Zeitpunkt, passende Version, erwartetes App-Ereignis und den einzigartigen Pfadmarker zugeordnet. Die Ergebnisprüfung erkannte absichtlich falsche Statuscodes oder Inhalte; die Markersuche erkannte einen absichtlich vorhandenen Query-Marker in einem lokalen Kontrollwert. Das sind Prüferkontrollen, keine Plattformtests mit ausgeschalteter Redaktion.
+
+| Fall | HTTP / Antwort | Gespeichert (UTC) | App-Log | Query-Marker / URL-Query / `search` | Fiktiver Pfadmarker |
+| --- | --- | --- | --- | --- | --- |
+| Erfolg | 200 / `CONFIRMED` | 16:49:35.339 | Ereignis und normierte Route vorhanden | nicht sichtbar | sichtbar |
+| Ungültig | 400 / `UNVERIFIABLE` / `FIXTURE_INVALID` | 16:49:38.536 | Fehlercode und normierte Route vorhanden | nicht sichtbar | sichtbar |
+| Dienstausfall | 503 / `UNVERIFIABLE` / `FIXTURE_DEPENDENCY_UNAVAILABLE` | 16:49:40.644 | Fehlercode und normierte Route vorhanden | nicht sichtbar | sichtbar |
+
+**Bewertung:** Einstellung bestätigt; alle drei Funktionsfälle und die gespeicherte Fehlerdiagnose bestanden für diese Version. Query-Werte waren in 0/3 geprüften Plattform-Ereignissen sichtbar; der fiktive Pfadmarker war in 3/3 konkreten Plattform-URLs sichtbar. Technische Plattform-Kennungen (`requestId`, `traceId`, `rayId`) blieben ebenfalls vorhanden. Das normalisierte App-Feld redigiert die Cloudflare-Hülle nicht. Dies ist ein reproduzierbarer Nachweis für genau diese drei Ereignisse, keine Zusage über andere Logpfade, alte Daten, exportierte Logs, die Aufbewahrung oder den produktiven Wallet-Ablauf.
+
+**Entscheidung:** Die Query-Redaktion ist für den geprüften Sandbox-Umfang bestätigt, aber allein keine Live-Freigabe. Nächster separater Schritt: eine Route ohne Sitzungskennung im URL-Pfad entwerfen und in der Sandbox bei unverändert aussagekräftigen Fehlerlogs nachweisen; dann prüfen, ob der gewählte Ersatztransport und weitere Plattformfelder die Daten wieder offenlegen. Keine Rohmarker, Zugangsdaten, vollständigen URLs oder internen Referenzen veröffentlicht.
