@@ -69,3 +69,34 @@ Dieser Nachtrag prüft zwei ausgewählte Worker-Ereignisse und ausgewählte Dash
 **Schlussfolgerung für den Audit:** Die Kürzung im Anwendungslog begrenzt nicht die separaten [Plattform-Aufrufprotokolle](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#invocation-logs). Diese Prüfung belegt Zuordenbarkeit im beobachteten Worker-Log, nicht, dass fachliche Attribute oder vollständige Nachweise dort gespeichert werden. Keine Protokollierung deaktiviert, keine Exports angelegt, keine Rohwerte oder Screenshots übernommen.
 
 **Entscheidung vor Umsetzung:** Für die öffentliche Demo zuerst festlegen, welche Betriebsereignisse wirklich gebraucht werden. Eine Option zur Prüfung in einer getrennten Testumgebung: Plattform-Invocation-Logs deaktivieren, bewusst begrenzte strukturierte Anwendungslogs beibehalten, Trace-Inhalte und mögliche Log-Exporte separat prüfen. Anschließend denselben synthetischen Nachweis wiederholen und prüfen, ob funktionale Fehler sichtbar bleiben, aber IP, Sitzungskennung und Query-Werte nicht mehr in dem betrachteten Logging-Pfad auftauchen. Scope und Löschgrenzen nicht von einem Dienst auf einen anderen übertragen.
+
+## Nachtrag am 14.12.2026: isolierter Logging-Test
+
+**Ziel:** Lässt sich die Fehlerdiagnose mit redigierten Anwendungslogs erhalten, wenn automatische Aufruflogs und Traces aus sind? Bleiben die Anfrage-Metadaten dann tatsächlich aus den gespeicherten Logs?
+
+**Umgebung:** Separater Cloudflare-Worker `askmi-observability-sandbox`. Kein Verifier, keine Wallet, keine Credentials, keine Produktionsschlüssel, kein Produkt-Sitzungsspeicher. Ein synthetischer Canary emittiert kontrollierte App-Logs aus festen Feldern (`event`, `method`, `path`, `status`, `outcome`, bei Fehler `errorCode`). Es werden keine Anfragewerte in das Anwendungsobjekt kopiert. Alle drei Requests trugen harmlose Platzhalter in `state`, `nonce`, `request_uri`; kein echter Sitzungs- oder Personenbezug. Die Live-Demo und der Live-Worker blieben unverändert.
+
+### Konfiguration am Test-Deployment
+
+- Workers Logs an, Speicherung im Dashboard an, Logs-Sampling 100 %.
+- **Include Invocation logs aus**, **Traces aus**. Beides in den Einstellungen nach dem Code-Deploy erneut geprüft.
+- Worker-Ansicht `Exports`: keine verfügbaren Ziele angezeigt. Kein Schluss auf andere Cloudflare-Produkte, Account-weite Logpfade oder Löschfristen.
+- Keine explizite Plattform-Query-Redaktion aktiviert oder mit diesem Test verifiziert.
+
+### Eingabe, Antwort und beobachtete Logs
+
+Drei kontrollierte HTTP-Aufrufe zwischen **10:56:34 und 10:56:45 UTC**; Cloudflare-Abfrage auf **10:56–10:58 UTC** begrenzt. Das Fenster enthielt zusätzlich einen vorangehenden Erfolgssmoke. Keine Rohwerte, vollständigen URLs, privaten Dashboard-Links oder Screenshots in diesem Bericht.
+
+| Fall | HTTP vom Test-Worker | Ergebnis der Sichtprüfung |
+| --- | --- | --- |
+| Erfolg | 200, `CONFIRMED` | Positiver Status; im Fenster zwei Erfolgseinträge einschließlich des vorausgehenden Smoke-Checks. |
+| Ungültige Testeingabe | 400, `UNVERIFIABLE` / `FIXTURE_INVALID` | Eindeutiges strukturiertes Fehlerereignis mit festem Routenmuster vorhanden. |
+| Synthetischer Dienstausfall | 503, `UNVERIFIABLE` / `FIXTURE_DEPENDENCY_UNAVAILABLE` | Eindeutiges strukturiertes Fehlerereignis mit festem Routenmuster vorhanden. |
+
+**Diagnose: bestanden für die zwei synthetischen Fehlerfälle.** Die App-Logs unterscheiden sie auch ohne automatische Invocation Logs und Traces. In den beiden geprüften Fehlerdetails wurde kein Ereignis vom Typ `cf-worker-event` beobachtet.
+
+**Datenminimierung: nicht bestanden.** Neben den bewusst begrenzten App-Feldern enthielt die Cloudflare-Hülle der beiden Fehlerereignisse weiterhin URL-/Query-Metadaten. Die drei fiktiven Query-Werte waren sichtbar. Die tatsächliche Route war trotz des App-Routenmusters sichtbar. Die Plattform ergänzte technische Korrelationsfelder, darunter `requestId`, `traceId` und `rayId` im überprüften Ereignis; ein Feld namens `traceId` ist für sich genommen kein Nachweis gespeicherter Traces. In den zwei gesichteten Fehlerdetails war kein Feld `cf-connecting-ip` sichtbar; das ist keine IP- oder Aufbewahrungsgarantie. Keine Aussage zu allen Logtypen, Pfadkennungen in einem echten Wallet-Flow, Traces bei aktivierter Sammlung oder anderen Cloudflare-Oberflächen.
+
+### Konsequenz
+
+Nicht auf die Live-Demo übertragen. In der Sandbox separat prüfen, ob Cloudflares [`redact_query_string`-Einstellung](https://developers.cloudflare.com/api/workers/methods/edit/) auch gespeicherte Anwendungsereignisse ausreichend abdeckt. Danach die verbliebenen Pfad-/Korrelationsfelder getrennt prüfen: Query-Redaktion entfernt nicht automatisch Pfadsegmente. Falls Anwendungsereignisse weiter rohe Anfragedaten enthalten, sind eine datensparsamere URL-Gestaltung oder ein separater, bewusst begrenzter Log-Ausgabepfad vor einem Live-Einsatz zu bewerten. Der Canary ist kein End-to-End-Test der echten Wallet oder des Verifiers.
