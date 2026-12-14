@@ -100,3 +100,19 @@ Drei kontrollierte HTTP-Aufrufe zwischen **10:56:34 und 10:56:45 UTC**; Cloudfla
 ### Konsequenz
 
 Nicht auf die Live-Demo übertragen. In der Sandbox separat prüfen, ob Cloudflares [`redact_query_string`-Einstellung](https://developers.cloudflare.com/api/workers/methods/edit/) auch gespeicherte Anwendungsereignisse ausreichend abdeckt. Danach die verbliebenen Pfad-/Korrelationsfelder getrennt prüfen: Query-Redaktion entfernt nicht automatisch Pfadsegmente. Falls Anwendungsereignisse weiter rohe Anfragedaten enthalten, sind eine datensparsamere URL-Gestaltung oder ein separater, bewusst begrenzter Log-Ausgabepfad vor einem Live-Einsatz zu bewerten. Der Canary ist kein End-to-End-Test der echten Wallet oder des Verifiers.
+
+## Nachtest: Plattform-Query-Redaktion mit aktiven Fehlerlogs (16:31 UTC)
+
+Gleicher isolierter Canary, keine echten Identitätsdaten und keine Änderung am Live-Worker, an der Wallet oder an Produktionszugängen. In den Sandbox-Einstellungen blieben gespeicherte Workers Logs (100 % Sampling) aktiv; automatische Invocation Logs und Traces waren aus. Der freigegebene befristete API-Zugang war auf genau diesen Test-Worker begrenzt und wurde unmittelbar danach im Dashboard gelöscht.
+
+**Beobachtung statt Konfigurationsnachweis:** Der Testschritt zielte auf Cloudflares `observability.redact_query_string`. Die lokale Oberfläche meldete beim Warten auf die Antwort einen Timeout; ein erfolgreicher API-Read-back ist nicht als Evidenz verfügbar. Der folgende Verhaltensnachweis beruht auf neu erzeugten HTTP-Antworten und gespeicherten Cloudflare-Ereignissen, nicht auf einer behaupteten API-Bestätigung.
+
+| Fall | HTTP / App-Ergebnis | Gespeichertes Ereignis (UTC) | Ergebnis |
+| --- | --- | --- | --- |
+| Erfolg | 200 / `CONFIRMED` | 16:31:04.610 | Erfolg sichtbar; Detailhülle hier nicht geprüft. |
+| Ungültige Eingabe | 400 / `FIXTURE_INVALID` | 16:31:06.965 | Fehlercode und App-Routenmuster vorhanden; die Plattform-URL enthielt keinen Query-String. |
+| Synthetischer Ausfall | 503 / `FIXTURE_DEPENDENCY_UNAVAILABLE` | 16:31:09.741 | Fehlercode und App-Routenmuster vorhanden; die Plattform-URL enthielt keinen Query-String. |
+
+Alle drei Aufrufe enthielten getrennte synthetische Werte in `state`, `nonce` und `request_uri`. Anders als im Vormittagslauf waren in keinem der zwei geprüften Fehlerdetails diese Werte oder ein separates `search`-Feld sichtbar. **Die zwei Fehler blieben unterscheidbar.** Der konkrete HTTP-Pfad und technische Korrelationsfelder (`requestId`, `traceId`, `rayId`) blieben sichtbar. Das beweist weder, dass überall keine Query-Werte gespeichert werden, noch dass alle technischen Kennungen entfernt wurden. Historische Einträge, andere Logtypen, Provider-Speicherung, Trace-Erfassung sowie Wallet-Funktion und Login/QR in Produktion waren nicht Teil dieses Nachtests.
+
+**Nächster Schritt vor einer Live-Empfehlung:** Die effektive Einstellung nach einem Sandbox-Deploy per API rücklesen und den selben Vorher/Nachher-Nachweis wiederholen. Danach einen synthetischen Vorgang mit einer Kennung im Pfad prüfen und bewerten, ob sie durch einen festen Pfad und datensparsame Felder ersetzt werden kann, ohne Fehlerdiagnose zu verlieren.
