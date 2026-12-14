@@ -116,3 +116,21 @@ Gleicher isolierter Canary, keine echten Identitätsdaten und keine Änderung am
 Alle drei Aufrufe enthielten getrennte synthetische Werte in `state`, `nonce` und `request_uri`. Anders als im Vormittagslauf waren in keinem der zwei geprüften Fehlerdetails diese Werte oder ein separates `search`-Feld sichtbar. **Die zwei Fehler blieben unterscheidbar.** Der konkrete HTTP-Pfad und technische Korrelationsfelder (`requestId`, `traceId`, `rayId`) blieben sichtbar. Das beweist weder, dass überall keine Query-Werte gespeichert werden, noch dass alle technischen Kennungen entfernt wurden. Historische Einträge, andere Logtypen, Provider-Speicherung, Trace-Erfassung sowie Wallet-Funktion und Login/QR in Produktion waren nicht Teil dieses Nachtests.
 
 **Nächster Schritt vor einer Live-Empfehlung:** Die effektive Einstellung nach einem Sandbox-Deploy per API rücklesen und den selben Vorher/Nachher-Nachweis wiederholen. Danach einen synthetischen Vorgang mit einer Kennung im Pfad prüfen und bewerten, ob sie durch einen festen Pfad und datensparsame Felder ersetzt werden kann, ohne Fehlerdiagnose zu verlieren.
+
+## Kontrolllauf und Abnahmekriterien für den Nach-Deploy-Test (14. Dezember)
+
+**Kontrolllauf vor jedem weiteren Sandbox-Deploy, kein neues Deployment in diesem Schritt.** Ein erster HTTP-Client erhielt für alle drei Fälle 403 ohne Fixture-Nachweis (16:43:55–16:44:10 UTC). Ursache nicht belegt; dieser Lauf ist kein Funktionsnachweis und wurde nicht als bestanden gewertet. Ein zweiter Lauf mit dem bereits im vorigen Test verwendeten HTTP-Client prüfte Antwortcode und JSON getrennt mit jeweils neuen fiktiven Query-Werten. Ein absichtlich falscher HTTP-Status, falscher Fehlercode, falscher Fixture-Marker und fehlender Inhalt wurden vom Prüfer als Fehler erkannt.
+
+| Fall | UTC-Zeitfenster | HTTP- und JSON-Kontrolle |
+| --- | --- | --- |
+| Erfolg | 16:44:46.796–16:44:52.945 | 200, `CONFIRMED`, Fixture-Marker korrekt |
+| Ungültig | 16:44:52.945–16:44:56.989 | 400, `UNVERIFIABLE` / `FIXTURE_INVALID` |
+| Dienstausfall | 16:44:56.989–16:44:59.782 | 503, `UNVERIFIABLE` / `FIXTURE_DEPENDENCY_UNAVAILABLE` |
+
+**Vorab festgelegte Abnahme.** Für denselben isolierten Sandbox-Worker und die dokumentierte Deploy-Version sind drei unabhängige Spuren nötig:
+
+1. **Einstellung:** Vor und nach einem Sandbox-Deploy getrennt per autorisiertem read-only GET auslesen: exakter Worker, Redaction an, Logs gespeichert, Invocation Logs und Traces aus. `false` ist ein Gegenbefund; fehlendes Feld, nicht identifizierter Worker oder Timeout bedeutet „nicht verifiziert“. Kein Rückschluss aus fehlenden Logwerten auf die Einstellung.
+2. **Funktion:** 200, 400 und 503 mit den jeweils erwarteten JSON-Werten einzeln belegen. Für den Nach-Deploy-Lauf neue, klar fiktive Marker für jede Query-Kategorie **und separat im Pfad** verwenden. Der Canary soll nur feste Fehlercodes und ein normalisiertes Routenmuster loggen; keine echten Personen-, Sitzungs- oder Zugangsdaten.
+3. **Protokolle:** Im eingeschränkten UTC-Fenster jeden erwarteten Eintrag einzeln dem Lauf zuordnen und das normalisierte App-Feld von der Plattform-URL, `search`, dem konkreten Pfad und Korrelationsfeldern trennen. Den erwarteten Fehlercode als Positivkontrolle der Log-Sichtbarkeit prüfen; den lokalen Marker-Detektor mit einem absichtlich vorhandenen Marker gegenprüfen. Ein fehlender oder nicht eindeutig zuordenbarer Eintrag ist kein Nachweis für Redaktion. Die Sichtbarkeit des Pfadmarkers ist ein separater Befund, den erfolgreiche Query-Redaktion nicht ausräumt.
+
+Für diesen Kontrolllauf sind weder ein erneuter API-Read-back noch Pfadmarker oder neue gespeicherte Logdetails abgenommen. Keine Änderung an Live-Worker, Wallet, Logging in Produktion oder Release-Gates.
