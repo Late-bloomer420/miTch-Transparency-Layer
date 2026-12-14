@@ -81,6 +81,19 @@ The extension must not automatically send receipts, observations or proof sugges
 
 Form inspection is limited to structural metadata such as name, id, type, autocomplete, placeholder and aria-label. Typed values, credentials and submitted payloads are outside scope.
 
+## Cross-product evidence note (2026-12-14)
+
+For a concrete AskMI transaction, start with a dated, redacted Markdown record rather than a central dashboard. Separate what the browser observed, what the wallet or verifier reported about its own step, and what only a system operator can attest. [First live-demo evidence record](qa/ASKMI_LIVE_BROWSER_NETWORK_2026-12-14.md).
+
+| Question | Evidence owner |
+| --- | --- |
+| Which browser-visible origins, requests and field categories occurred? | Transaction QA / Transparency Layer evidence. Report the collector, window and limitations. |
+| Which attributes did the wallet send after user approval? | Wallet's own transaction record, with its source and limits. Browser observation is a separate check, not authorization. |
+| What did the verifier accept and decide? | Verifier result. Never infer it from a network call or a Transparency Layer score. |
+| What was persisted, logged, forwarded, linked or deleted server-side? | Each relevant system operator. Verify configurations, destination logs, access and retention separately; absent operator evidence, mark unknown. |
+
+Controlled synthetic QA may inspect its own test payload in memory to classify fields and immediately discard raw values. That is **not** scope for the extension or Surface Receipt. Do not collect production payloads, typed values, credential material, raw HARs, full URLs, session identifiers or header values in the extension or in shared evidence. Only a deliberate, sanitized export leaves the research workspace. This note does not add permissions, change the receipt schema, or establish that a dedicated audit dashboard exists.
+
 ## Integration contracts
 
 See [ECOSYSTEM_INTEGRATION_PROPOSALS.md](ECOSYSTEM_INTEGRATION_PROPOSALS.md) for the cross-repository routing entries, schema pins, and compatibility specifications.
