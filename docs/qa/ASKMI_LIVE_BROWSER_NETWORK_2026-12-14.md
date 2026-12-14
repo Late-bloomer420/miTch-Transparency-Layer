@@ -156,3 +156,23 @@ Jede HTTP-Anfrage hatte einen eigenen fiktiven Pfadmarker und eigene Werte in `s
 **Bewertung:** Einstellung bestätigt; alle drei Funktionsfälle und die gespeicherte Fehlerdiagnose bestanden für diese Version. Query-Werte waren in 0/3 geprüften Plattform-Ereignissen sichtbar; der fiktive Pfadmarker war in 3/3 konkreten Plattform-URLs sichtbar. Technische Plattform-Kennungen (`requestId`, `traceId`, `rayId`) blieben ebenfalls vorhanden. Das normalisierte App-Feld redigiert die Cloudflare-Hülle nicht. Dies ist ein reproduzierbarer Nachweis für genau diese drei Ereignisse, keine Zusage über andere Logpfade, alte Daten, exportierte Logs, die Aufbewahrung oder den produktiven Wallet-Ablauf.
 
 **Entscheidung:** Die Query-Redaktion ist für den geprüften Sandbox-Umfang bestätigt, aber allein keine Live-Freigabe. Nächster separater Schritt: eine Route ohne Sitzungskennung im URL-Pfad entwerfen und in der Sandbox bei unverändert aussagekräftigen Fehlerlogs nachweisen; dann prüfen, ob der gewählte Ersatztransport und weitere Plattformfelder die Daten wieder offenlegen. Keine Rohmarker, Zugangsdaten, vollständigen URLs oder internen Referenzen veröffentlicht.
+
+## Transportvergleich: fester Pfad und synthetischer JSON-Body (14. Dezember, 16:55–16:56 UTC)
+
+**Aufbau.** Nur der eigenständige Cloudflare-Test-Worker bekam Version `09850898`. Die neue Route `POST /audit/session` verarbeitet einen begrenzten (512 Byte), synthetischen JSON-Body. Die Kennung wird nicht in App-Logs, Fehlermeldungen oder Antworten übernommen. Sie ist nur ein Fixture-Wert, kein echter Sitzungsschlüssel und keine Zustands- oder Autorisierungsprüfung. Die bisherige dynamische GET-Route lief als Positivkontrolle auf **derselben Worker-Version** weiter. Im Dashboard waren Logs mit 100 % Sampling und Speicherung an, Invocation Logs und Traces aus. Dieser Test prüfte die beobachtete URL-Hülle; er führte keinen neuen API-Read-back der Query-Einstellung durch. Kein neuer Token, keine Produktionsänderung.
+
+**Methode.** HTTP-Status, JSON-Ergebnis und Fixture-Revision wurden per HTTPS getrennt geprüft. Anschließend wurden die sieben vollständigen, nicht als abgeschnitten markierten Ereignisse jeweils über Zeit, Worker-Version, Status und App-Ereignis zugeordnet. Die vollständigen strukturierten Log-Objekte wurden nur flüchtig auf die exakt gesendeten Marker geprüft; veröffentlicht werden nur die Befunde.
+
+| Fall | HTTP / festes Ergebnis | Gespeichertes Ereignis (UTC) | Gesendeter Body-Marker | Pfad im Plattform-Log |
+| --- | --- | --- | --- | --- |
+| Erfolg | 200 / `CONFIRMED` | 16:55:37.746 | nicht sichtbar | `/audit/session` |
+| Ungültige Fachprüfung | 400 / `FIXTURE_INVALID` | 16:55:44.619 | nicht sichtbar | `/audit/session` |
+| Synthetischer Ausfall | 503 / `FIXTURE_DEPENDENCY_UNAVAILABLE` | 16:55:48.746 | nicht sichtbar | `/audit/session` |
+| Kennung fehlt | 400 / `FIXTURE_INVALID_ENVELOPE` | 16:55:51.087 | nicht gesendet, also kein Negativbefund zur Sichtbarkeit | `/audit/session` |
+| Defektes JSON | 400 / `FIXTURE_INVALID_ENVELOPE` | 16:55:56.052 | nicht sichtbar | `/audit/session` |
+| Zu großer Body | 400 / `FIXTURE_INVALID_ENVELOPE` | 16:55:59.205 | nicht sichtbar | `/audit/session` |
+| Dynamischer Pfad als Kontrolle | 200 / `CONFIRMED` | 16:56:04.434 | nicht verwendet | eindeutiger fiktiver Pfadmarker sichtbar |
+
+**Befund.** In den fünf festen Anfragen mit Body-Marker war keiner im zugeordneten Cloudflare-Ereignis sichtbar. Der Pfadmarker der dynamischen Kontrollanfrage war sichtbar. Die beiden separat eingespeisten Query-Marker (Erfolg der festen Route und Pfadkontrolle) sowie URL-Queries waren nicht sichtbar. Beide fachlichen Fehler und der gemeinsame technische Eingabefehler blieben unterscheidbar. Cloudflare zeigte weiterhin Methode, URL/Pfad und technische Korrelationsfelder, darunter `requestId`, `traceId` und `rayId`. Der Test sagt nichts über andere Cloudflare-Produkte, Log-Exporte, Proxy-/APM-Body-Erfassung, Aufbewahrung oder reale Sitzungen aus.
+
+**Nächster Schritt vor Live:** Die feste Route als kleinen, rückwärtskompatiblen Entwurf im miTch-Repo vorbereiten. Dabei die echte Session-Autorisierung, Ablauf und einmalige Nutzung unverändert nachweisen und den ganzen Wallet-/Verifier-Pfad mit synthetischen Daten in Staging testen. Body-Logging und Exporte dort separat auditieren. Für den Umstieg die alte Route ausdrücklich begrenzen; solange sie produktiv aufgerufen wird, kann sie die Kennung weiterhin im Pfad hinterlassen. Keine Produktionsfreigabe aus diesem Canary ableiten.
